@@ -1,0 +1,44 @@
+RISKWEIR — OPEN SURFACE AND EDITION LICENSE TERMS
+Copyright (c) 2026 Lukasz Radkiewicz.
+
+Part I — Open Integration & Verification Surface (MIT)
+
+The public integration and verification surface, including the standalone
+skill, references, schemas, examples, installer, mathematical core, and
+MIT-licensed source and documentation, remains governed by the MIT License
+in LICENSE. Those files retain their MIT rights when bundled with any
+edition. Nothing in Parts II or III limits the rights granted by MIT.
+
+Part II — Riskweir Free Edition
+
+1. The copyright holder grants a perpetual, worldwide, non-exclusive,
+   royalty-free license to install and run official unmodified Free Edition
+   executable distributions for personal, academic, and commercial use,
+   including automated CI/CD.
+2. Official unmodified Free Edition release archives may be mirrored and
+   shared with their published SHA-256 digests, provided LICENSE and
+   LICENSE-BINARY remain intact.
+3. This grant does not license Pro or Enterprise or permit circumventing
+   edition controls. MIT-licensed materials remain subject to Part I.
+4. THE FREE EDITION DISTRIBUTION IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+   ANY KIND, EXPRESS OR IMPLIED.
+
+Part III — Riskweir Pro & Enterprise Commercial Editions
+
+1. The proprietary components of riskweir-pro and riskweir-enterprise are
+   reserved to the copyright holder. Copying, installing, or running them,
+   including in CI/CD, requires a valid license for the applicable edition,
+   an authorized evaluation agreement, or the grant in Section 2 below.
+2. Complimentary Open-Source Maintainer Grant. Owners and maintainers
+   of public repositories licensed under an OSI-approved license may
+   request a no-charge Enterprise license by sending the repository URL
+   to rad-ox@users.noreply.github.com. A grant is issued at the copyright
+   holder's discretion, is non-transferable, and covers only work on the
+   named public repository, not private repositories or internal
+   commercial workloads. Recipients may not commit, publicly mirror, or
+   expose proprietary distributions as downloadable CI artifacts. The
+   grant is provided "AS IS", with no commercial SLA.
+3. Except as separately authorized in writing or permitted by applicable
+   law, do not modify, reverse engineer, redistribute, or bypass edition
+   controls on the proprietary components. Part II's warranty disclaimer
+   also applies to these components unless otherwise agreed in writing.

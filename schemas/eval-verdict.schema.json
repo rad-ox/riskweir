@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://riskweir.dev/schemas/eval-verdict.schema.json",
+  "title": "Riskweir Evaluation Verdict (riskweir.verdict/1)",
+  "description": "Deterministic native verdict emitted by `riskweir evaluate`. Epistemic statistical evidence only; never a release or deployment mandate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "verdict",
+    "owner_decision",
+    "action_authority",
+    "disposition",
+    "family_id",
+    "family_registry_ref",
+    "policy_digest",
+    "rule",
+    "ledger",
+    "checkpoint",
+    "statistics",
+    "stopping",
+    "diagnostics",
+    "assumptions",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": { "const": "riskweir.verdict/1" },
+    "verdict": { "enum": ["soglia_superata", "prosegui", "incomparabile"] },
+    "owner_decision": { "const": null },
+    "action_authority": { "const": "none" },
+    "disposition": { "const": "ephemeral" },
+    "family_id": { "type": "string", "minLength": 1 },
+    "family_registry_ref": { "type": "string", "minLength": 1 },
+    "policy_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "null_threshold", "alternative_q", "alpha", "threshold_e", "log_threshold"],
+      "properties": {
+        "rule_id": { "const": "bernoulli_lr_v1" },
+        "null_threshold": { "type": "number" },
+        "alternative_q": { "type": "number" },
+        "alpha": { "type": "number" },
+        "threshold_e": { "type": "number" },
+        "log_threshold": { "type": "number" }
+      }
+    },
+    "ledger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_entries",
+        "trial_entries",
+        "admissible_trials",
+        "unobservable_trials",
+        "invalidation_entries",
+        "stop_entries",
+        "head_sequence",
+        "head_hash",
+        "chain_valid"
+      ],
+      "properties": {
+        "total_entries": { "type": "integer", "minimum": 0 },
+        "trial_entries": { "type": "integer", "minimum": 0 },
+        "admissible_trials": { "type": "integer", "minimum": 0 },
+        "unobservable_trials": { "type": "integer", "minimum": 0 },
+        "invalidation_entries": { "type": "integer", "minimum": 0 },
+        "stop_entries": { "type": "integer", "minimum": 0 },
+        "head_sequence": { "type": "integer", "minimum": 0 },
+        "head_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "chain_valid": { "type": "boolean" }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provided", "verified", "anchored_sequence", "anchored_hash"],
+      "properties": {
+        "provided": { "type": "boolean" },
+        "verified": { "type": ["boolean", "null"] },
+        "anchored_sequence": { "type": ["integer", "null"] },
+        "anchored_hash": { "type": ["string", "null"] }
+      }
+    },
+    "statistics": {
+      "type": ["object", "null"]
+    },
+    "stopping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["can_continue", "closed", "stop_reason", "first_crossing_step"],
+      "properties": {
+        "can_continue": { "type": "boolean" },
+        "closed": { "type": "boolean" },
+        "stop_reason": { "type": ["string", "null"] },
+        "first_crossing_step": { "type": ["integer", "null"] }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "severity", "sequence", "message"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "severity": { "enum": ["error", "warning", "info"] },
+          "sequence": { "type": ["integer", "null"] },
+          "message": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "assumptions": { "type": "object" },
+    "limitations": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

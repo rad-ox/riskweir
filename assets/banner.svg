@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">RISKWEIR — Sequential Statistical Gate (28 · ALPHA)</title>
+  <desc id="banner-desc">Cumulative Bernoulli likelihood-ratio evidence climbs across an anytime-valid threshold at step 73 without resetting alpha, emitting a deterministic verdict without release approval.</desc>
+  <defs>
+    <radialGradient id="deck" cx="50%" cy="56%" r="76%">
+      <stop offset="0" stop-color="#1E2428"/>
+      <stop offset=".6" stop-color="#181B1F"/>
+      <stop offset="1" stop-color="#111417"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="100%" y2="100%">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset=".58" stop-color="#59E1BE"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="signal" gradientUnits="userSpaceOnUse" x1="330" y1="354" x2="830" y2="244">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset=".55" stop-color="#7DD3FC"/>
+      <stop offset="1" stop-color="#59E1BE"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r=".9" fill="#8D9B9B" opacity=".24"/>
+    </pattern>
+    <radialGradient id="sky-glow">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mint-glow">
+      <stop offset="0" stop-color="#59E1BE" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#59E1BE" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="bloom" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+
+  <rect x=".75" y=".75" width="1198.5" height="438.5" rx="10" fill="url(#deck)" stroke="#2E3237" stroke-width="1.5"/>
+
+  <!-- Top-left Brand Mark (30x30) -->
+  <g transform="translate(36 22)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x=".6" y=".6" width="28.8" height="28.8" rx="7.4" fill="#14171A" stroke="url(#rim)" stroke-width="1.2"/>
+    <path d="M5 13h20" stroke="#F9BC53" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+    <path d="M6 22h5v-3h4v-4h5v-5h4" stroke="#59E1BE" stroke-width="1.7"/>
+    <circle cx="20" cy="13" r="2.2" fill="#74FFE4"/>
+  </g>
+
+  <g font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" letter-spacing=".8">
+    <text x="80" y="41" fill="#7DD3FC">RISKWEIR 0.1  /  ANYTIME-VALID E-PROCESS  /  <tspan fill="#59E1BE">STDLIB-ONLY</tspan></text>
+    <text x="1164" y="41" text-anchor="end" fill="#9FB5AD">ANYTIME-VALID · HASH LEDGER · 0 DEPS</text>
+  </g>
+
+  <text x="36" y="96" font-family="Archivo, 'Ubuntu Sans', 'Segoe UI', sans-serif" font-size="38" font-weight="500" letter-spacing="-1.2" fill="#EEECE6">riskweir <tspan fill="#9FB5AD" font-weight="400">—</tspan> sequential-statistical-gate</text>
+  <text x="36" y="119" font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace" font-size="12.5" letter-spacing=".45" fill="#C5C8C2">ONE FAMILY <tspan fill="#F9BC53">·</tspan> ONE α BUDGET <tspan fill="#59E1BE">·</tspan> APPEND-ONLY LEDGER &amp; CHECKPOINT</text>
+  <g font-family="Archivo, 'Ubuntu Sans', 'Segoe UI', sans-serif" font-size="14.5" fill="#C5C8C2">
+    <text x="36" y="146">Know when stochastic or LLM eval evidence genuinely crosses your threshold —</text>
+    <text x="36" y="167">without peeking or budget resets, standalone and strictly read-only.</text>
+  </g>
+
+  <line x1="892" y1="64" x2="892" y2="170" stroke="#383B3D"/>
+  <g font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace" font-size="12">
+    <text x="908" y="80" fill="#59E1BE" font-weight="600" letter-spacing=".4">● BERNOULLI_LR_V1 · E-PROCESS</text>
+    <text x="908" y="102" fill="#9FB5AD">Ville bound · P(∃t: Eₜ ≥ 1/α) ≤ α</text>
+    <text x="908" y="124" fill="#EEECE6"><tspan fill="#F9BC53">owner_decision: null</tspan> · Read-Only</text>
+    <path d="M908 140h248" stroke="#383B3D"/>
+    <text x="908" y="160" fill="#C5C8C2">PINNED LINEAGE · NO DEPLOY GRANT</text>
+  </g>
+
+  <line x1="36" y1="184" x2="1164" y2="184" stroke="#383B3D"/>
+  <rect x="36" y="185" width="1128" height="213" fill="url(#dots)" opacity=".78"/>
+  <ellipse cx="440" cy="316" rx="190" ry="82" fill="url(#sky-glow)"/>
+  <ellipse cx="752" cy="252" rx="150" ry="96" fill="url(#mint-glow)"/>
+
+  <g font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace" font-size="12" font-weight="600" letter-spacing=".7">
+    <text x="52" y="210" fill="#38BDF8">01  PREREGISTERED POLICY</text>
+    <text x="330" y="210" fill="#59E1BE">02  CUMULATIVE EVIDENCE (Eₜ)</text>
+    <text x="872" y="210" fill="#F9BC53">03  DETERMINISTIC VERDICT</text>
+  </g>
+
+  <!-- Stage 01: Policy box -->
+  <g font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace" font-size="12">
+    <rect x="52" y="228" width="236" height="136" rx="6" fill="#17232A" stroke="#385468"/>
+    <text x="68" y="253" fill="#7DD3FC" font-weight="600">eval-policy.json</text>
+    <text x="68" y="278" fill="#C5C8C2">family_id · pinned</text>
+    <text x="68" y="300" fill="#C5C8C2">α = 0.05 · 1/α = 20</text>
+    <text x="68" y="322" fill="#C5C8C2">prompt + model sha256</text>
+    <text x="68" y="346" fill="#59E1BE">hash-chained ledger</text>
+  </g>
+
+  <!-- Stage 02: Cumulative E_t step plot -->
+  <g fill="none">
+    <rect x="316" y="226" width="528" height="142" rx="6" fill="#14191D" stroke="#2E3840"/>
+    <path d="M332 276h496" stroke="#F9BC53" stroke-width="1.8" stroke-dasharray="6 6"/>
+    <path d="M716 276v76M332 352h496" stroke="#4F626E" stroke-dasharray="3 5"/>
+    <path d="M332 344h48v-5h48v-7h48v-9h48v-11h48v-14h48v-16h48v-16h48v-14h58v-6"
+          stroke="#59E1BE" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M332 344h48v-5h48v-7h48v-9h48v-11h48v-14h48v-16h48v-16h48v-14h58v-6"
+          stroke="#74FFE4" stroke-width="3.6" stroke-dasharray="14 68" stroke-linejoin="round" stroke-linecap="round" opacity=".88">
+      <animate attributeName="stroke-dashoffset" from="328" to="0" dur="4.2s" repeatCount="indefinite"/>
+    </path>
+  </g>
+  <circle cx="716" cy="276" r="12" fill="none" stroke="#59E1BE" stroke-width="1.4" opacity=".7">
+    <animate attributeName="r" values="8;18;8" dur="3.2s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values=".85;.15;.85" dur="3.2s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="716" cy="276" r="10" fill="#59E1BE" opacity=".82" filter="url(#bloom)">
+    <animate attributeName="r" values="8.5;12;8.5" dur="3.2s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="716" cy="276" r="5" fill="#74FFE4"/>
+
+  <g font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace" font-size="12">
+    <text x="342" y="264" fill="#F9BC53" font-weight="600">1/α = 20</text>
+    <text x="716" y="246" text-anchor="middle" fill="#74FFE4" font-weight="700">E₇₃ = 20.30</text>
+    <text x="342" y="365" fill="#9FB5AD">STEP 01</text>
+    <text x="716" y="365" text-anchor="middle" fill="#74FFE4" font-weight="600">STEP 73</text>
+  </g>
+
+  <!-- Stage 03: Verdict cards -->
+  <g font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace">
+    <rect x="872" y="228" width="276" height="62" rx="6" fill="#162420" stroke="#3D625B"/>
+    <text x="888" y="253" font-size="12.5" font-weight="700" fill="#74FFE4">THRESHOLD CROSSED (0)</text>
+    <text x="888" y="275" font-size="12" fill="#C5C8C2">Eₜ ≥ 1/α · no approval</text>
+
+    <rect x="872" y="302" width="276" height="62" rx="6" fill="#231B1C" stroke="#7A454E"/>
+    <text x="888" y="327" font-size="12.5" font-weight="700" fill="#FB7185">CONTINUE / INCOMPARABLE</text>
+    <text x="888" y="349" font-size="12" fill="#F9BC53">gather (1) or drift (2)</text>
+  </g>
+
+  <line x1="36" y1="398" x2="1164" y2="398" stroke="#383B3D"/>
+  <g font-family="'JetBrains Mono', 'Ubuntu Sans Mono', SFMono-Regular, Consolas, monospace" font-size="12">
+    <text x="36" y="422" fill="#7DD3FC" font-weight="600">POLICY &amp; LEDGER · SHA-256 CHAINED</text>
+    <text x="600" y="422" text-anchor="middle" fill="#9FB5AD">EXTERNAL CHECKPOINT · NO ROLLBACK</text>
+    <text x="1164" y="422" text-anchor="end" fill="#F9BC53" font-weight="600">AUTHORITY STOP · owner_decision: null</text>
+  </g>
+</svg>

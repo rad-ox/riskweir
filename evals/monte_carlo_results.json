@@ -1,0 +1,551 @@
+{
+  "adversarial_incomparabile_suite": [
+    {
+      "expected_code_prefix": "protocol_assumption_violated",
+      "id": "ADV01_correlated_replicates",
+      "observed_error_codes": [
+        "protocol_assumption_violated"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "protocol_assumption_violated",
+      "id": "ADV02_unattested_protocol",
+      "observed_error_codes": [
+        "protocol_assumption_violated"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "unauthorized_or_missing_attestor",
+      "id": "ADV03_unauthorized_attestor",
+      "observed_error_codes": [
+        "unauthorized_or_missing_attestor"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "duplicate_unit_id",
+      "id": "ADV04_duplicate_unit_replay",
+      "observed_error_codes": [
+        "duplicate_unit_id"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "duplicate_seed_violation",
+      "id": "ADV05_reused_seed",
+      "observed_error_codes": [
+        "duplicate_seed_violation"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "duplicate_cluster_id",
+      "id": "ADV06_duplicate_cluster",
+      "observed_error_codes": [
+        "duplicate_cluster_id"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "lineage_mismatch:model_digest",
+      "id": "ADV07_mixed_model_version",
+      "observed_error_codes": [
+        "lineage_mismatch:model_digest"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "lineage_mismatch:prompt_digest",
+      "id": "ADV08_mixed_prompt_version",
+      "observed_error_codes": [
+        "lineage_mismatch:prompt_digest"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "lineage_mismatch:dataset_digest",
+      "id": "ADV09_mixed_dataset_split",
+      "observed_error_codes": [
+        "lineage_mismatch:dataset_digest"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "entry_hash_tampered",
+      "id": "ADV10_tampered_hash_chain",
+      "observed_error_codes": [
+        "entry_hash_tampered"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "checkpoint_truncated_ledger",
+      "id": "ADV11_truncated_ledger_vs_checkpoint",
+      "observed_error_codes": [
+        "checkpoint_truncated_ledger"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "retroactive_invalidation",
+      "id": "ADV12_retroactive_invalidation",
+      "observed_error_codes": [
+        "retroactive_invalidation"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "unobservable_count_exceeded",
+      "id": "ADV13_excessive_unobservable",
+      "observed_error_codes": [
+        "unobservable_count_exceeded"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    },
+    {
+      "expected_code_prefix": "duplicate_json_key",
+      "id": "ADV14_duplicate_json_key",
+      "observed_error_codes": [
+        "duplicate_json_key",
+        "hash_chain_broken"
+      ],
+      "passed": true,
+      "statistics_withheld": true,
+      "verdict": "incomparabile"
+    }
+  ],
+  "all_checks_passed": true,
+  "config": {
+    "ci_confidence": 0.95,
+    "latent_correlation_demo": {
+      "alpha": 0.05,
+      "block_size": 100,
+      "horizon": 500,
+      "id": "C1_unattested_block_correlation_demo",
+      "marginal_p": 0.05,
+      "q": 0.01,
+      "replications": 10000,
+      "seed": 4001,
+      "theta0": 0.05
+    },
+    "master_seed": 20261211,
+    "phacking_rerun_scenario": {
+      "alpha": 0.05,
+      "id": "P1_multi_rerun_20x60",
+      "q": 0.01,
+      "replications": 10000,
+      "reruns": 20,
+      "seed": 2001,
+      "theta0": 0.05,
+      "trials_per_rerun": 60,
+      "true_p": 0.05
+    },
+    "power_scenarios": [
+      {
+        "alpha": 0.05,
+        "horizon": 500,
+        "id": "H1_zero_failures",
+        "min_power_target": 1.0,
+        "q": 0.01,
+        "replications": 2000,
+        "seed": 3001,
+        "theta0": 0.05,
+        "true_p": 0.0
+      },
+      {
+        "alpha": 0.05,
+        "horizon": 500,
+        "id": "H1_half_q_0005",
+        "min_power_target": 0.99,
+        "q": 0.01,
+        "replications": 10000,
+        "seed": 3002,
+        "theta0": 0.05,
+        "true_p": 0.005
+      },
+      {
+        "alpha": 0.05,
+        "horizon": 500,
+        "id": "H1_design_q_001",
+        "min_power_target": 0.95,
+        "q": 0.01,
+        "replications": 10000,
+        "seed": 3003,
+        "theta0": 0.05,
+        "true_p": 0.01
+      },
+      {
+        "alpha": 0.05,
+        "horizon": 500,
+        "id": "H1_intermediate_002",
+        "min_power_target": 0.65,
+        "q": 0.01,
+        "replications": 10000,
+        "seed": 3004,
+        "theta0": 0.05,
+        "true_p": 0.02
+      },
+      {
+        "alpha": 0.05,
+        "horizon": 1500,
+        "id": "H1_close_to_null_003_T1500",
+        "min_power_target": 0.45,
+        "q": 0.01,
+        "replications": 5000,
+        "seed": 3005,
+        "theta0": 0.05,
+        "true_p": 0.03
+      }
+    ],
+    "type1_ci_slack_policy": "Pass requires observed_rate <= alpha OR lower_95_ci <= alpha (strictly checking no credible violation of Ville bound).",
+    "type1_scenarios": [
+      {
+        "alpha": 0.05,
+        "horizon": 500,
+        "id": "T1_primary_boundary_null",
+        "q": 0.01,
+        "replications": 20000,
+        "seed": 1001,
+        "theta0": 0.05,
+        "true_p": 0.05
+      },
+      {
+        "alpha": 0.05,
+        "horizon": 500,
+        "id": "T2_primary_worse_null_008",
+        "q": 0.01,
+        "replications": 10000,
+        "seed": 1002,
+        "theta0": 0.05,
+        "true_p": 0.08
+      },
+      {
+        "alpha": 0.05,
+        "horizon": 500,
+        "id": "T3_primary_worse_null_015",
+        "q": 0.01,
+        "replications": 10000,
+        "seed": 1003,
+        "theta0": 0.05,
+        "true_p": 0.15
+      },
+      {
+        "alpha": 0.05,
+        "horizon": 2000,
+        "id": "T4_strict_boundary_null_001",
+        "q": 0.002,
+        "replications": 10000,
+        "seed": 1004,
+        "theta0": 0.01,
+        "true_p": 0.01
+      },
+      {
+        "alpha": 0.01,
+        "horizon": 500,
+        "id": "T5_tight_alpha_001",
+        "q": 0.02,
+        "replications": 20000,
+        "seed": 1005,
+        "theta0": 0.1,
+        "true_p": 0.1
+      },
+      {
+        "alpha": 0.05,
+        "high_p": 0.1,
+        "horizon": 500,
+        "id": "T6_adaptive_conditional_null",
+        "mode": "adaptive_conditional_null",
+        "q": 0.01,
+        "replications": 10000,
+        "seed": 1006,
+        "theta0": 0.05,
+        "true_p": 0.05
+      }
+    ],
+    "version": "riskweir.mc-validation/1"
+  },
+  "elapsed_seconds": 24.147,
+  "fixed_sample_reference_checks": {
+    "zero_of_100_alpha_005_upper_bound": 0.029513049607039932,
+    "zero_of_298_alpha_005_upper_bound": 0.010002432437677695,
+    "zero_of_299_alpha_005_upper_bound": 0.00996914679289927
+  },
+  "latent_correlation_sensitivity": {
+    "block_size": 100,
+    "ci95_high": 0.9541900578009516,
+    "ci95_low": 0.9455454729709573,
+    "id": "C1_unattested_block_correlation_demo",
+    "marginal_p": 0.05,
+    "raw_eprocess_false_crossing_rate_if_unchecked": 0.95,
+    "replications": 10000,
+    "why_fail_closed_is_mandatory": "Marginal failure rate equals theta_0=0.05, yet block correlation violates the conditional null P(X_t=1|F_{t-1})>=theta_0 and explodes false crossings to ~95%+. Riskweir refuses correlated/duplicated/unattested streams as `incomparabile`."
+  },
+  "phacking_multi_rerun_comparison": {
+    "alpha": 0.05,
+    "id": "P1_multi_rerun_20x60",
+    "naive_alpha_refinancing_reruns": {
+      "ci95_high": 0.6087253796388021,
+      "ci95_low": 0.5894168683044316,
+      "crossed_count": 5991,
+      "empirical_type1": 0.5991,
+      "inflated_above_alpha": true
+    },
+    "naive_continuous_fixed_n_peeking": {
+      "ci95_high": 0.24525812615808606,
+      "ci95_low": 0.22849541750537467,
+      "crossed_count": 2368,
+      "empirical_type1": 0.2368,
+      "inflated_above_alpha": true
+    },
+    "replications": 10000,
+    "rerun_fixed_n_cutoff_failures": 0,
+    "reruns": 20,
+    "riskweir_append_only": {
+      "ci95_high": 0.048934829137993824,
+      "ci95_low": 0.04073297564394816,
+      "crossed_count": 447,
+      "empirical_type1": 0.0447,
+      "passes": true
+    },
+    "theoretical_naive_rerun_fwer": 0.610657358015532,
+    "total_horizon": 1200,
+    "trials_per_rerun": 60
+  },
+  "power_and_stopping_time": [
+    {
+      "alpha": 0.05,
+      "ci95_high": 1.0,
+      "ci95_low": 0.9981572602068809,
+      "crossed_count": 2000,
+      "empirical_rate": 1.0,
+      "horizon": 500,
+      "id": "H1_zero_failures",
+      "mean_crossing_step": 73.0,
+      "mean_stop_step_all": 73.0,
+      "median_crossing_step": 73.0,
+      "min_power_target": 1.0,
+      "passes": true,
+      "q": 0.01,
+      "replications": 2000,
+      "seed": 3001,
+      "theta0": 0.05,
+      "true_p": 0.0
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 1.0,
+      "ci95_low": 0.9996311800855437,
+      "crossed_count": 10000,
+      "empirical_rate": 1.0,
+      "horizon": 500,
+      "id": "H1_half_q_0005",
+      "mean_crossing_step": 91.032,
+      "mean_stop_step_all": 91.032,
+      "median_crossing_step": 73.0,
+      "min_power_target": 0.99,
+      "passes": true,
+      "q": 0.01,
+      "replications": 10000,
+      "seed": 3002,
+      "theta0": 0.05,
+      "true_p": 0.005
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.9976442868050419,
+      "ci95_low": 0.9952520517269767,
+      "crossed_count": 9966,
+      "empirical_rate": 0.9966,
+      "horizon": 500,
+      "id": "H1_design_q_001",
+      "mean_crossing_step": 119.13285169576561,
+      "mean_stop_step_all": 120.4278,
+      "median_crossing_step": 113.0,
+      "min_power_target": 0.95,
+      "passes": true,
+      "q": 0.01,
+      "replications": 10000,
+      "seed": 3003,
+      "theta0": 0.05,
+      "true_p": 0.01
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.8202065455784009,
+      "ci95_low": 0.8048109642502059,
+      "crossed_count": 8126,
+      "empirical_rate": 0.8126,
+      "horizon": 500,
+      "id": "H1_intermediate_002",
+      "mean_crossing_step": 180.23111001722864,
+      "mean_stop_step_all": 240.1558,
+      "median_crossing_step": 153.0,
+      "min_power_target": 0.65,
+      "passes": true,
+      "q": 0.01,
+      "replications": 10000,
+      "seed": 3004,
+      "theta0": 0.05,
+      "true_p": 0.02
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.47032833368915195,
+      "ci95_low": 0.44252261168710283,
+      "crossed_count": 2282,
+      "empirical_rate": 0.4564,
+      "horizon": 1500,
+      "id": "H1_close_to_null_003_T1500",
+      "mean_crossing_step": 302.4535495179667,
+      "mean_stop_step_all": 953.4398,
+      "median_crossing_step": 193.0,
+      "min_power_target": 0.45,
+      "passes": true,
+      "q": 0.01,
+      "replications": 5000,
+      "seed": 3005,
+      "theta0": 0.05,
+      "true_p": 0.03
+    }
+  ],
+  "type1_optional_stopping": [
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.049921702925233374,
+      "ci95_low": 0.0440109064545868,
+      "crossed_count": 938,
+      "empirical_rate": 0.0469,
+      "horizon": 500,
+      "id": "T1_primary_boundary_null",
+      "mean_crossing_step": 122.68017057569297,
+      "mean_stop_step_all": 482.3037,
+      "median_crossing_step": 113.0,
+      "passes": true,
+      "q": 0.01,
+      "replications": 20000,
+      "seed": 1001,
+      "theta0": 0.05,
+      "true_p": 0.05
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.003688295990667712,
+      "ci95_low": 0.0016185014552320355,
+      "crossed_count": 25,
+      "empirical_rate": 0.0025,
+      "horizon": 500,
+      "id": "T2_primary_worse_null_008",
+      "mean_crossing_step": 87.4,
+      "mean_stop_step_all": 498.9685,
+      "median_crossing_step": 73,
+      "passes": true,
+      "q": 0.01,
+      "replications": 10000,
+      "seed": 1002,
+      "theta0": 0.05,
+      "true_p": 0.08
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.0003688199146187622,
+      "ci95_low": 0.0,
+      "crossed_count": 0,
+      "empirical_rate": 0.0,
+      "horizon": 500,
+      "id": "T3_primary_worse_null_015",
+      "mean_crossing_step": null,
+      "mean_stop_step_all": 500.0,
+      "median_crossing_step": null,
+      "passes": true,
+      "q": 0.01,
+      "replications": 10000,
+      "seed": 1003,
+      "theta0": 0.05,
+      "true_p": 0.15
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.052789698796086845,
+      "ci95_low": 0.04427577298737887,
+      "crossed_count": 484,
+      "empirical_rate": 0.0484,
+      "horizon": 2000,
+      "id": "T4_strict_boundary_null_001",
+      "mean_crossing_step": 611.3657024793389,
+      "mean_stop_step_all": 1932.7901,
+      "median_crossing_step": 574.0,
+      "passes": true,
+      "q": 0.002,
+      "replications": 10000,
+      "seed": 1004,
+      "theta0": 0.01,
+      "true_p": 0.01
+    },
+    {
+      "alpha": 0.01,
+      "ci95_high": 0.01094312024866417,
+      "ci95_low": 0.008202300414195635,
+      "crossed_count": 190,
+      "empirical_rate": 0.0095,
+      "horizon": 500,
+      "id": "T5_tight_alpha_001",
+      "mean_crossing_step": 86.36315789473684,
+      "mean_stop_step_all": 496.07045,
+      "median_crossing_step": 74.0,
+      "passes": true,
+      "q": 0.02,
+      "replications": 20000,
+      "seed": 1005,
+      "theta0": 0.1,
+      "true_p": 0.1
+    },
+    {
+      "alpha": 0.05,
+      "ci95_high": 0.008165406562534193,
+      "ci95_low": 0.0049321662243455655,
+      "crossed_count": 64,
+      "empirical_rate": 0.0064,
+      "high_p": 0.1,
+      "horizon": 500,
+      "id": "T6_adaptive_conditional_null",
+      "mean_crossing_step": 121.75,
+      "mean_stop_step_all": 497.5792,
+      "median_crossing_step": 73.0,
+      "mode": "adaptive_conditional_null",
+      "passes": true,
+      "q": 0.01,
+      "replications": 10000,
+      "seed": 1006,
+      "theta0": 0.05,
+      "true_p": 0.05
+    }
+  ]
+}

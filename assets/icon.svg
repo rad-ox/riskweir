@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="icon-title icon-desc">
+  <title id="icon-title">Riskweir — Simplified Icon</title>
+  <desc id="icon-desc">A stepped mint evidence curve climbs past a dashed amber threshold line.</desc>
+  <defs>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="58%" stop-color="#59E1BE"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#14181C" stroke="url(#rim)" stroke-width="2.5"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 27H54" stroke="#F9BC53" stroke-width="3.4" stroke-dasharray="6 5"/>
+    <path d="M12 46H22V39H31V32H41V20H52" stroke="#59E1BE" stroke-width="4.6"/>
+  </g>
+  <circle cx="41" cy="27" r="5" fill="#74FFE4" stroke="#14181C" stroke-width="1.5">
+    <animate attributeName="r" values="4.4;5.6;4.4" dur="3.2s" repeatCount="indefinite"/>
+  </circle>
+</svg>

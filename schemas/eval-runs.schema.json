@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://riskweir.dev/schemas/eval-runs.schema.json",
+  "title": "Riskweir Append-Only Ledger Record (riskweir.run/1)",
+  "description": "One JSONL record in eval-runs.jsonl. Records are strictly ordered (sequence 1..N) and hash-chained via prev_hash -> entry_hash (SHA-256 of canonical JSON excluding entry_hash).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "entry_type",
+    "family_id",
+    "policy_digest",
+    "sequence",
+    "recorded_at",
+    "prev_hash",
+    "entry_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "riskweir.run/1" },
+    "entry_type": { "enum": ["trial", "invalidation", "stop"] },
+    "family_id": { "type": "string", "minLength": 1 },
+    "policy_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "entry_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  },
+  "oneOf": [
+    {
+      "title": "Trial Record",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "entry_type",
+        "family_id",
+        "policy_digest",
+        "sequence",
+        "recorded_at",
+        "prev_hash",
+        "entry_hash",
+        "attempt_id",
+        "unit_id",
+        "seed",
+        "cluster_id",
+        "outcome",
+        "unobservable_reason",
+        "lineage",
+        "protocol_attestation",
+        "invalidation_reason"
+      ],
+      "properties": {
+        "schema_version": { "const": "riskweir.run/1" },
+        "entry_type": { "const": "trial" },
+        "family_id": { "type": "string", "minLength": 1 },
+        "policy_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "recorded_at": { "type": "string", "minLength": 1 },
+        "prev_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "entry_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "attempt_id": { "type": "string", "minLength": 1 },
+        "unit_id": { "type": "string", "minLength": 1 },
+        "seed": { "type": ["integer", "string"] },
+        "cluster_id": { "type": ["string", "null"] },
+        "outcome": { "enum": [0, 1, null] },
+        "unobservable_reason": { "type": ["string", "null"] },
+        "invalidation_reason": { "const": null },
+        "source_adapter": { "enum": ["neutral", "promptfoo", "inspect", "pytest", null] },
+        "lineage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model_id",
+            "model_digest",
+            "prompt_id",
+            "prompt_digest",
+            "dataset_id",
+            "dataset_digest",
+            "split",
+            "runner_id",
+            "runner_version",
+            "scorer_id",
+            "scorer_digest",
+            "generation_config"
+          ],
+          "properties": {
+            "model_id": { "type": "string", "minLength": 1 },
+            "model_digest": { "type": "string", "minLength": 1 },
+            "prompt_id": { "type": "string", "minLength": 1 },
+            "prompt_digest": { "type": "string", "minLength": 1 },
+            "dataset_id": { "type": "string", "minLength": 1 },
+            "dataset_digest": { "type": "string", "minLength": 1 },
+            "split": { "type": "string", "minLength": 1 },
+            "runner_id": { "type": "string", "minLength": 1 },
+            "runner_version": { "type": "string", "minLength": 1 },
+            "scorer_id": { "type": "string", "minLength": 1 },
+            "scorer_digest": { "type": "string", "minLength": 1 },
+            "generation_config": { "type": "object" }
+          }
+        },
+        "protocol_attestation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "attested_by", "sampling_plan_id"],
+          "properties": {
+            "status": {
+              "enum": ["attested_iid", "unattested", "correlated", "mixed"]
+            },
+            "attested_by": { "type": ["string", "null"] },
+            "sampling_plan_id": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    {
+      "title": "Invalidation Record",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "entry_type",
+        "family_id",
+        "policy_digest",
+        "sequence",
+        "recorded_at",
+        "prev_hash",
+        "entry_hash",
+        "target_sequence",
+        "target_attempt_id",
+        "invalidation_reason"
+      ],
+      "properties": {
+        "schema_version": { "const": "riskweir.run/1" },
+        "entry_type": { "const": "invalidation" },
+        "family_id": { "type": "string", "minLength": 1 },
+        "policy_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "recorded_at": { "type": "string", "minLength": 1 },
+        "prev_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "entry_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "target_sequence": { "type": "integer", "minimum": 1 },
+        "target_attempt_id": { "type": "string", "minLength": 1 },
+        "invalidation_reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    {
+      "title": "Non-Positive Stop Record",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "entry_type",
+        "family_id",
+        "policy_digest",
+        "sequence",
+        "recorded_at",
+        "prev_hash",
+        "entry_hash",
+        "stop_kind",
+        "stop_reason"
+      ],
+      "properties": {
+        "schema_version": { "const": "riskweir.run/1" },
+        "entry_type": { "const": "stop" },
+        "family_id": { "type": "string", "minLength": 1 },
+        "policy_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "recorded_at": { "type": "string", "minLength": 1 },
+        "prev_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "entry_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "stop_kind": { "enum": ["administrative_stop", "futility_stop"] },
+        "stop_reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  ]
+}

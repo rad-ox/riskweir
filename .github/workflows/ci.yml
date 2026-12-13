@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "CI depth: auto (diff-driven), fast (skip 20k Monte Carlo), or full"
+        type: choice
+        default: auto
+        options: [auto, fast, full]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+      heavy: ${{ steps.detect.outputs.heavy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          MODE: ${{ github.event.inputs.mode || 'auto' }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "schedule" ] || [ "$MODE" = "full" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$MODE" = "fast" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=""
+          if [ "$EVENT" = "pull_request" ] && [ -n "$PR_BASE" ]; then
+            changed="$(git diff --name-only "$PR_BASE...HEAD" 2>/dev/null || true)"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            changed="$(git diff --name-only "$PUSH_BEFORE" HEAD 2>/dev/null || true)"
+          fi
+          if [ -z "$changed" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! printf '%s\n' "$changed" | grep -qvE '^(README\.md|EDITIONS\.md|LICENSE.*|docs/|assets/|\.github/.*\.md$|\.github/dependabot\.yml$)'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          if printf '%s\n' "$changed" | grep -qE '^(scripts/eprocess\.py$|scripts/riskweir|riskweir_|evals/|schemas/|Makefile$|\.github/workflows/ci\.yml$)'; then
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify:
+    needs: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Docs, SVG & skill fast path
+        if: ${{ needs.scope.outputs.docs_only == 'true' }}
+        run: PYTHONDONTWRITEBYTECODE=1 make check-no-keys svg-check skill-check
+      - name: Verify offline Python suite
+        if: ${{ needs.scope.outputs.docs_only != 'true' }}
+        run: PYTHONDONTWRITEBYTECODE=1 make check-no-keys svg-check skill-check demo install-check test examples-check
+      - name: Run 20,000-trial Monte Carlo validation (statistical core changed or full mode)
+        if: ${{ needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.heavy == 'true' }}
+        run: PYTHONDONTWRITEBYTECODE=1 make mc
+
+  export-check:
+    needs: scope
+    if: ${{ needs.scope.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Verify allowlisted Free MIT export (source checkout only)
+        run: PYTHONDONTWRITEBYTECODE=1 make export-check
