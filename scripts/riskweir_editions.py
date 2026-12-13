@@ -28,11 +28,13 @@ _CAPABILITIES: tuple[tuple[str, ...], ...] = (
         "batch",
         "power-plan",
         "quorum",
+        "paired",
     ),
     (
         "export-evidence",
         "verify-evidence",
         "sign-policy",
+        "head-cas",
     ),
 )
 

@@ -24,9 +24,11 @@ _GATED_COMMANDS = {
     "batch": ("pro", "Sweep a manifest of families with pre-registered alpha allocation."),
     "power-plan": ("pro", "Exact finite-horizon power and stopping-time calibration."),
     "quorum": ("pro", "21 QUORUM paired multi-agent causal authority ablation at the sink."),
+    "paired": ("pro", "Paired per-task bounded-difference e-process with group/replica aggregation."),
     "export-evidence": ("enterprise", "Export RFC 8785 evidence/1 (riskweir.sequential@1) receipts."),
     "verify-evidence": ("enterprise", "Verify evidence/1 receipts and detached sshsig attestations."),
     "sign-policy": ("enterprise", "Sign policies and checkpoints with OpenSSH sshsig."),
+    "head-cas": ("enterprise", "Compare-and-swap external head custody registry for anti-fork control."),
 }
 
 
@@ -125,7 +127,9 @@ def _configure_subparsers(parsers) -> None:
     p_eval.add_argument("--format", choices=("brief", "md", "json", "both"), default="md",
                         help="Output format to stdout (default: md)")
     p_eval.add_argument("--json", action="store_true", help="Alias for --format json")
+    p_eval.add_argument("--as-of", help="Optional UTC RFC3339 Z timestamp for manifest deadline reconciliation")
     parsers["verify"].add_argument("--verdict", required=True, help="Path to saved riskweir.verdict/1 JSON")
+    parsers["verify"].add_argument("--as-of", help="Optional UTC RFC3339 Z timestamp matching the saved verdict")
 
     p_ing = parsers["ingest"]
     p_ing.add_argument("--input", required=True, help="Path to runner results file")

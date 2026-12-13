@@ -27,11 +27,13 @@ release or deploy: `owner_decision: null`, `action_authority: "none"`.
 | `verify` | Yes | Yes | Yes | Recompute and verify native `riskweir.verdict/1` reports from **all three editions** offline, without requiring a commercial runtime. |
 | `doctor` | Yes | Yes | Yes | Inspect active edition, Python 3.11+ runtime, `ssh-keygen`, and enabled capabilities. |
 | `batch` | — | Yes | Yes | Evaluate a bounded manifest of families under pre-registered $\alpha$-allocation with `owner_decision: null`. |
-| `power-plan` | — | Yes | Yes | Exact pre-registration power and stopping-time calculations, with fixed-grid and mixture sensitivity. |
-| `quorum` | — | Yes | Yes | `21 · QUORUM` paired multi-agent causal authority ablation at the sink; orthogonal to `n`, $\alpha$, and ALPHA verdicts. |
-| `export-evidence` | — | — | Yes | Export RFC 8785 canonicalized `evidence/1` receipts (`riskweir.sequential@1`) with detached OpenSSH `sshsig` signatures. |
-| `verify-evidence` | — | — | Yes | Verify `evidence/1` receipts and detached `sshsig` attestations offline without a DRIFT or Assertide runtime. |
+| `power-plan` | — | Yes | Yes | Exact pre-registration power, futility-aware stopping time, cost-per-trial, `p*` budget guidance, and fixed-grid/mixture sensitivity. |
+| `quorum` | — | Yes | Yes | `21 · QUORUM` paired multi-agent causal authority ablation at the sink with optional cross-arm matching proof; orthogonal to `n`, $\alpha$, and ALPHA verdicts. |
+| `paired` | — | Yes | Yes | Paired per-task bounded-difference betting e-process (`paired_bounded_bet_v1`) with group/replica aggregation (no fictitious independent units). |
+| `export-evidence` | — | — | Yes | Export RFC 8785 canonicalized `evidence/1` receipts (`riskweir.sequential@1`) with optional CAS custody metadata and detached OpenSSH `sshsig` signatures. |
+| `verify-evidence` | — | — | Yes | Verify `evidence/1` receipts, custody metadata, and detached `sshsig` attestations offline without a DRIFT or Assertide runtime. |
 | `sign-policy` | — | — | Yes | Sign pre-registered `eval-policy.json` and `riskweir.checkpoint/1` anchors with OpenSSH `sshsig`. |
+| `head-cas` | — | — | Yes | Offline Compare-And-Swap external head custody registry rejecting divergent forks and non-monotonic rollbacks. |
 
 Free builds and public exports omit both proprietary packages. Invoking a Pro
 or Enterprise command on Free returns `RW-E004` on stderr with exit code `2`;

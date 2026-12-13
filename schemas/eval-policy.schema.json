@@ -145,8 +145,74 @@
             "require_unique_cluster_id": {
               "type": "boolean",
               "description": "When true, non-null cluster_id values must be unique across admissible trials."
+            },
+            "assignment_manifest": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 },
+              "description": "Pre-registered ordered list of assigned unit_id values fixed before observing outcomes."
+            },
+            "evaluation_order": {
+              "type": "string",
+              "enum": ["arrival", "assigned_prefix", "assigned_blocks"],
+              "description": "Order in which trials enter the e-process: arrival (default), assigned_prefix (maximal contiguous complete prefix of assignment_manifest), or assigned_blocks (complete blocks of block_size)."
+            },
+            "block_size": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Number of consecutive assigned units per evaluation block when evaluation_order is assigned_blocks."
+            },
+            "attempt_deadline_seconds": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Optional pre-registered maximum elapsed seconds for a single attempt before deadline expiration."
+            },
+            "manifest_deadline_at": {
+              "type": ["string", "null"],
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$",
+              "description": "Optional pre-registered UTC RFC3339 Z deadline to close assigned attempts."
+            },
+            "on_deadline_expired": {
+              "type": "string",
+              "enum": ["failure", "unobservable"],
+              "description": "Pre-registered coding for attempts exceeding attempt_deadline_seconds or manifest_deadline_at."
             }
           }
+        }
+      }
+    },
+    "observation_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim_scope", "on_timeout", "on_runner_error", "on_scorer_error"],
+      "description": "Optional pre-registered semantics mapping technical errors/timeouts across adapters and declaring the claim scope.",
+      "properties": {
+        "claim_scope": {
+          "type": "string",
+          "enum": ["all_attempted_units", "evaluable_responses_only"],
+          "description": "Whether the statistical claim covers all attempted units or only evaluable responses."
+        },
+        "on_timeout": {
+          "type": "string",
+          "enum": ["failure", "unobservable"],
+          "description": "Mapping for execution or model timeouts."
+        },
+        "on_runner_error": {
+          "type": "string",
+          "enum": ["failure", "unobservable"],
+          "description": "Mapping for runner or harness execution errors."
+        },
+        "on_scorer_error": {
+          "type": "string",
+          "enum": ["failure", "unobservable"],
+          "description": "Mapping for scorer/grader errors or unmappable scores."
+        },
+        "model_failure_is_outcome_failure": {
+          "type": "boolean",
+          "const": true,
+          "description": "Model wrong answers always map to outcome=1 (failure)."
         }
       }
     },

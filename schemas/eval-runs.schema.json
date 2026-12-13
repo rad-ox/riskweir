@@ -77,6 +77,26 @@
         "unobservable_reason": { "type": ["string", "null"] },
         "invalidation_reason": { "const": null },
         "source_adapter": { "enum": ["neutral", "promptfoo", "inspect", "pytest", null] },
+        "outcome_origin": {
+          "enum": ["model_evaluation", "timeout", "runner_error", "scorer_error", null],
+          "description": "Optional origin distinguishing model evaluations from timeout, runner, or scorer errors."
+        },
+        "assigned_index": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Optional 0-based index in sampling_plan.assignment_manifest."
+        },
+        "dispatched_at": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$",
+          "description": "Optional UTC RFC3339 Z timestamp when the attempt was dispatched."
+        },
+        "elapsed_seconds": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Optional elapsed execution duration in seconds."
+        },
         "lineage": {
           "type": "object",
           "additionalProperties": false,

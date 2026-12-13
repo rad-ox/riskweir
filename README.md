@@ -39,7 +39,7 @@ Accepting the first clean run across 20 reruns of 60 trials raises the real fals
 | Exit | Verdict | Evidence |
 |---:|---|---|
 | `0` | Threshold crossed (`soglia_superata`) | Step 73: `E_t = 20.30 >= 20`; no deploy approval |
-| `1` | Continue (`prosegui`) | Step 40: `E_t = 5.21 < 20`; safe to gather more trials |
+| `1` | Continue / Closed without crossing (`prosegui`) | Step 40: `E_t = 5.21 < 20`; `brief`/`md` distinguish open (`continua`) vs closed (`chiuso senza superamento`) |
 | `2` | Incomparable (`incomparabile`) | Prompt digest changed at trial 60; stats refused |
 
 ---
@@ -71,6 +71,14 @@ Accepting the first clean run across 20 reruns of 60 trials raises the real fals
 
 ## Quick Start
 
+Install the self-contained Agent Skill + Python 3.11+ stdlib CLI in one command:
+
+```sh
+npx skills add rad-ox/riskweir
+```
+
+Or run directly from a clone (`sh install.sh` / `make install` for local CLI links):
+
 ```sh
 POL=examples/standalone-alpha/eval-policy.json
 LED=examples/standalone-alpha/runs-soglia-superata.jsonl
@@ -80,7 +88,23 @@ CP=examples/standalone-alpha/checkpoint-soglia-superata.json
   --checkpoint "$CP" --require-checkpoint --format brief
 ```
 
-Keep checkpoints in protected storage outside the ledger. See [SKILL.md](SKILL.md), the [standalone examples](examples/standalone-alpha/README.md), and the [method &amp; invariants](references/method-and-invariants.md) for full CLI reference.
+Keep checkpoints in protected storage outside the ledger. See [SKILL.md](skills/riskweir/SKILL.md), the [standalone examples](examples/standalone-alpha/README.md), and the [method &amp; invariants](references/method-and-invariants.md) for full CLI reference.
+
+---
+
+## Add to GitHub Actions (5 Lines)
+
+Zero external dependencies — validates the policy, evaluates the ledger, and writes the verdict card to `$GITHUB_STEP_SUMMARY` ([workflow template](templates/workflows/riskweir-eval.yml)):
+
+```yaml
+- uses: rad-ox/riskweir@<release-sha>
+  with:
+    policy: evals/eval-policy.json
+    ledger: evals/eval-runs.jsonl
+    checkpoint: protected/checkpoint.json
+    require-checkpoint: "true"
+    mode: shadow       # switch to "gate" to require soglia_superata
+```
 
 ---
 

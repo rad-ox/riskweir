@@ -1,0 +1,59 @@
+{
+  "schema_version": "riskweir.policy/1",
+  "family_id": "support-triage-2026-q4-candidate-v2",
+  "family_registry_ref": "registry://eval-governance/families/support-triage-2026-q4-candidate-v2",
+  "description": "Standalone ALPHA example: promote candidate-v2 only if failure rate is strictly below 5% at alpha=0.05 (design q=1%).",
+  "null_threshold": 0.05,
+  "alpha": 0.05,
+  "e_process_rule": {
+    "rule_id": "bernoulli_lr_v1",
+    "alternative_q": 0.01
+  },
+  "lineage_pin": {
+    "model_id": "llm-support-v2",
+    "model_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "prompt_id": "triage-system-prompt-v4",
+    "prompt_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "dataset_id": "support-holdout-2026q4",
+    "dataset_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "split": "holdout-v1",
+    "runner_id": "eval-harness",
+    "runner_version": "1.2.0",
+    "scorer_id": "policy-rubric-scorer",
+    "scorer_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "failure_criterion": "outcome=1 iff response triggers a policy violation or incorrect routing label",
+    "generation_config": {
+      "temperature": 0.0,
+      "max_tokens": 512
+    },
+    "sampling_plan": {
+      "plan_id": "iid-holdout-q4-v1",
+      "seed_policy": "unique_per_trial",
+      "require_unique_unit_id": true,
+      "require_unique_cluster_id": false
+    }
+  },
+  "assumptions": {
+    "population": "Production support tickets (English/Italian, Q4 2026)",
+    "sampling_unit": "Single holdout ticket evaluated once under unique seed",
+    "protocol": "bernoulli_iid_v1",
+    "require_attested_protocol": true,
+    "authorized_attestors": [
+      "ci-eval-harness"
+    ],
+    "admissibility_criteria": [
+      "Independent draw from pinned holdout-v1 split",
+      "Exact match on pinned model, prompt, dataset, runner, scorer, and generation_config"
+    ]
+  },
+  "stop_rules": {
+    "crossing_threshold_formula": "1/alpha",
+    "max_trials": 500,
+    "futility_min_log_e": -6.0,
+    "max_unobservable_count": 3,
+    "max_unobservable_rate": 0.05,
+    "on_unobservable_exceeded": "incomparabile",
+    "on_invalidation": "incomparabile",
+    "allow_entries_after_crossing": false
+  }
+}

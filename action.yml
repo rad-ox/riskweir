@@ -1,0 +1,127 @@
+name: "Riskweir Sequential Eval Gate"
+description: "Anytime-valid sequential statistical evaluation over append-only ledgers (Python 3.11+ stdlib, owner_decision: null, action_authority: none)."
+inputs:
+  policy:
+    description: "Path to preregistered eval-policy.json."
+    required: true
+  ledger:
+    description: "Path to append-only eval-runs.jsonl."
+    required: true
+  checkpoint:
+    description: "Optional path to protected external checkpoint JSON."
+    default: ""
+  require-checkpoint:
+    description: "Fail closed if checkpoint is omitted (true or false)."
+    default: "false"
+  format:
+    description: "Summary output format: brief, md, or json."
+    default: "md"
+  mode:
+    description: 'shadow reports all verdicts without blocking; gate passes only soglia_superata (exit 0). Tool/config errors (exit 3) fail in both modes.'
+    default: "shadow"
+  write-summary:
+    description: "Append the rendered verdict card to the GitHub Step Summary."
+    default: "true"
+outputs:
+  verdict:
+    description: "soglia_superata, prosegui, incomparabile, or empty on tool/config error."
+    value: ${{ steps.evaluate.outputs.verdict }}
+  exit-code:
+    description: "Raw riskweir evaluate exit code (0, 1, 2, or 3) before caller gating."
+    value: ${{ steps.evaluate.outputs.exit-code }}
+  action-authority:
+    description: 'Always "none"; statistical verdicts never authorize deploy or release.'
+    value: ${{ steps.evaluate.outputs.action-authority }}
+runs:
+  using: composite
+  steps:
+    - id: evaluate
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        RW_POLICY: ${{ inputs.policy }}
+        RW_LEDGER: ${{ inputs.ledger }}
+        RW_CHECKPOINT: ${{ inputs.checkpoint }}
+        RW_REQUIRE_CHECKPOINT: ${{ inputs.require-checkpoint }}
+        RW_FORMAT: ${{ inputs.format }}
+        RW_MODE: ${{ inputs.mode }}
+        RW_WRITE_SUMMARY: ${{ inputs.write-summary }}
+      run: |
+        python3 -I -B -X utf8 - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+        import subprocess
+        import sys
+
+        action_path = Path(os.environ["ACTION_PATH"]).resolve()
+        cli = action_path / "scripts" / "riskweir.py"
+        policy = os.environ.get("RW_POLICY", "").strip()
+        ledger = os.environ.get("RW_LEDGER", "").strip()
+        checkpoint = os.environ.get("RW_CHECKPOINT", "").strip()
+        req_cp = os.environ.get("RW_REQUIRE_CHECKPOINT", "false").strip().lower() == "true"
+        fmt = os.environ.get("RW_FORMAT", "md").strip() or "md"
+        mode = os.environ.get("RW_MODE", "shadow").strip() or "shadow"
+        write_summary = os.environ.get("RW_WRITE_SUMMARY", "true").strip().lower() == "true"
+
+        if fmt not in {"brief", "md", "json"}:
+            print(f"riskweir action: unsupported format {fmt!r}", file=sys.stderr)
+            raise SystemExit(3)
+        if mode not in {"shadow", "gate"}:
+            print(f"riskweir action: unsupported mode {mode!r}", file=sys.stderr)
+            raise SystemExit(3)
+
+        val = subprocess.run([sys.executable, "-B", str(cli), "validate-policy", "--policy", policy, "--json"],
+                             text=True, capture_output=True)
+        if val.returncode != 0:
+            if val.stderr:
+                sys.stderr.write(val.stderr)
+            raise SystemExit(val.returncode)
+
+        common = ["--policy", policy, "--ledger", ledger]
+        if checkpoint:
+            common.extend(["--checkpoint", checkpoint])
+        if req_cp:
+            common.append("--require-checkpoint")
+
+        json_proc = subprocess.run([sys.executable, "-B", str(cli), "evaluate", *common, "--json"],
+                                   text=True, capture_output=True)
+        verdict = ""
+        if json_proc.stdout.strip():
+            try:
+                verdict = str(json.loads(json_proc.stdout).get("verdict") or "")
+            except ValueError:
+                verdict = ""
+
+        if fmt == "json":
+            render_proc = json_proc
+        else:
+            render_proc = subprocess.run([sys.executable, "-B", str(cli), "evaluate", *common, "--format", fmt],
+                                         text=True, capture_output=True)
+
+        if render_proc.stdout:
+            sys.stdout.write(render_proc.stdout)
+        if render_proc.stderr:
+            sys.stderr.write(render_proc.stderr)
+
+        rc = json_proc.returncode
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"verdict={verdict}\n")
+                fh.write(f"exit-code={rc}\n")
+                fh.write("action-authority=none\n")
+
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if write_summary and summary and render_proc.stdout.strip():
+            with open(summary, "a", encoding="utf-8") as fh:
+                if fmt == "json":
+                    fh.write(f"```json\n{render_proc.stdout.rstrip()}\n```\n\n")
+                else:
+                    fh.write(render_proc.stdout.rstrip() + "\n\n")
+
+        if rc >= 3:
+            raise SystemExit(rc)
+        if mode == "gate" and rc != 0:
+            raise SystemExit(rc)
+        PY

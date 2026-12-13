@@ -647,7 +647,10 @@ class TestLedgerAndCLI(unittest.TestCase):
                 self.assertEqual(doc["action_authority"], "none")
 
         # Validate SKILL.md frontmatter and anti-trigger coverage
-        skill_text = (REPO_ROOT / "SKILL.md").read_text(encoding="utf-8")
+        skill_path = REPO_ROOT / "skills" / "riskweir" / "SKILL.md"
+        if not skill_path.is_file():
+            skill_path = REPO_ROOT / "SKILL.md"
+        skill_text = skill_path.read_text(encoding="utf-8")
         self.assertTrue(skill_text.startswith("---\nname: riskweir\n"))
         for token in (
             "soglia_superata",
@@ -1134,9 +1137,11 @@ class TestLedgerAndCLI(unittest.TestCase):
             ["batch", "--manifest", "m.json"],
             ["power-plan", "--policy", "p.json"],
             ["quorum", "--scenario", "s.json"],
+            ["paired", "--input", "p.json"],
             ["export-evidence", "--verdict", "v.json"],
             ["verify-evidence", "--receipt", "r.json"],
             ["sign-policy", "--policy", "p.json"],
+            ["head-cas", "--registry", "r.json"],
         ):
             r = subprocess.run(
                 [sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), *argv],
@@ -1144,6 +1149,367 @@ class TestLedgerAndCLI(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 2, f"{argv} must exit 2 (RW-E004)")
             self.assertTrue(r.stderr.startswith("RW-E004:"), r.stderr)
+
+    def test_p0_observation_policy_adapter_alignment_and_origin_preservation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            # 70 successes, 3 timeouts, 3 successes = 76 total
+            for mode, exp_rc, exp_verdict, exp_adm, exp_unobs, exp_to_fail, exp_to_unobs in (
+                ("failure", EXIT_PROSEGUI, "prosegui", 76, 0, 3, 0),
+                ("unobservable", EXIT_SOGLIA_SUPERATA, "soglia_superata", 73, 3, 0, 3),
+            ):
+                pol = _sample_policy(max_trials=500)
+                pol["stop_rules"]["max_unobservable_count"] = 3
+                pol["stop_rules"]["max_unobservable_rate"] = 0.05
+                pol["observation_policy"] = {
+                    "claim_scope": "all_attempted_units" if mode == "failure" else "evaluable_responses_only",
+                    "on_timeout": mode,
+                    "on_runner_error": mode,
+                    "on_scorer_error": "unobservable",
+                    "model_failure_is_outcome_failure": True,
+                }
+                pol_path = tmp_dir / f"pol_{mode}.json"
+                pol_path.write_text(json.dumps(pol), encoding="utf-8")
+                lin_path = tmp_dir / f"lin_{mode}.json"
+                lin_path.write_text(json.dumps(_lineage_from_policy(pol)), encoding="utf-8")
+
+                # Build equivalent inputs for all 4 adapters
+                neutral_rows = []
+                pf_rows = []
+                ins_rows = []
+                pyt_rows = []
+                for i in range(1, 77):
+                    is_to = 71 <= i <= 73
+                    neutral_rows.append(json.dumps({
+                        "attempt_id": f"a-{i}", "unit_id": f"u-{i}", "seed": i,
+                        "outcome": None if is_to else 0,
+                        "unobservable_reason": "request timeout" if is_to else None,
+                    }))
+                    pf_rows.append({
+                        "id": f"u-{i}", "seed": i,
+                        "success": False if is_to else True,
+                        **({"error": "API request timeout"} if is_to else {}),
+                    })
+                    ins_rows.append({
+                        "id": f"u-{i}", "seed": i,
+                        **({"error": "sandbox timeout"} if is_to else {"scores": {"scorer-a": {"value": "C"}}}),
+                    })
+                    pyt_rows.append({
+                        "nodeid": f"test_suite.py::u-{i}", "unit_id": f"u-{i}", "seed": i,
+                        "outcome": "error" if is_to else "passed",
+                        **({"longrepr": "TimeoutError: exceeded limit"} if is_to else {}),
+                    })
+
+                inputs = (
+                    ("neutral", tmp_dir / f"n_{mode}.jsonl", "\n".join(neutral_rows) + "\n"),
+                    ("promptfoo", tmp_dir / f"pf_{mode}.json", json.dumps({"results": {"results": pf_rows}})),
+                    ("inspect", tmp_dir / f"ins_{mode}.json", json.dumps({"samples": ins_rows})),
+                    ("pytest", tmp_dir / f"pyt_{mode}.json", json.dumps({"tests": pyt_rows})),
+                )
+                for adapter, in_path, content in inputs:
+                    with self.subTest(mode=mode, adapter=adapter):
+                        in_path.write_text(content, encoding="utf-8")
+                        led_path = tmp_dir / f"led_{mode}_{adapter}.jsonl"
+                        r_ing = subprocess.run(
+                            [
+                                sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "ingest",
+                                "--policy", str(pol_path), "--ledger", str(led_path),
+                                "--input", str(in_path), "--adapter", adapter,
+                                "--lineage-file", str(lin_path), "--attested-by", "ci-runner",
+                                "--recorded-at", "2026-12-13T10:00:00Z",
+                            ],
+                            capture_output=True, text=True, check=False,
+                        )
+                        self.assertEqual(r_ing.returncode, 0, r_ing.stderr)
+                        r_ev = subprocess.run(
+                            [
+                                sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "evaluate",
+                                "--policy", str(pol_path), "--ledger", str(led_path), "--json",
+                            ],
+                            capture_output=True, text=True, check=False,
+                        )
+                        self.assertEqual(r_ev.returncode, exp_rc, r_ev.stderr)
+                        v = json.loads(r_ev.stdout)
+                        self.assertEqual(v["verdict"], exp_verdict)
+                        self.assertEqual(v["ledger"]["admissible_trials"], exp_adm)
+                        self.assertEqual(v["ledger"]["unobservable_trials"], exp_unobs)
+                        self.assertTrue(v["observation"]["policy_explicit"])
+                        oc = v["observation"]["origin_counts"]
+                        self.assertEqual(oc["model_evaluation"]["successes"], 73)
+                        self.assertEqual(oc["model_evaluation"]["failures"], 0)
+                        self.assertEqual(oc["timeout"]["failures"], exp_to_fail)
+                        self.assertEqual(oc["timeout"]["unobservable"], exp_to_unobs)
+
+            # Fail-closed mismatch: ledger has outcome=None with outcome_origin='timeout' when policy on_timeout='failure'
+            pol_fail = _sample_policy()
+            pol_fail["observation_policy"] = {
+                "claim_scope": "all_attempted_units",
+                "on_timeout": "failure",
+                "on_runner_error": "failure",
+                "on_scorer_error": "unobservable",
+            }
+            p_obj, p_dig, p_sp = validate_policy_dict(pol_fail)
+            _, bad_lines, _ = _make_ledger(
+                pol_fail,
+                [0, None],
+                mutate=lambda seq, e: e.__setitem__("outcome_origin", "timeout") if seq == 2 else None,
+            )
+            v_mis = evaluate_ledger(p_obj, p_dig, p_sp, bad_lines)
+            self.assertEqual(v_mis["verdict"], "incomparabile")
+            self.assertIn("observation_policy_mismatch", [d["code"] for d in v_mis["diagnostics"]])
+
+    def test_p0_missingness_sensitivity_m_null_vs_m_fail(self) -> None:
+        pol = _sample_policy(max_trials=500)
+        pol["stop_rules"]["max_unobservable_count"] = 3
+        pol["stop_rules"]["max_unobservable_rate"] = 0.05
+        pol["observation_policy"] = {
+            "claim_scope": "all_attempted_units",
+            "on_timeout": "unobservable",
+            "on_runner_error": "unobservable",
+            "on_scorer_error": "unobservable",
+        }
+        p_obj, digest, spec = validate_policy_dict(pol)
+
+        # M_null: 70 successes + 3 timeouts (null) + 3 successes => crosses under M_null, flips under M_fail!
+        _, lines_null, cp_null = _make_ledger(pol, [0] * 70 + [None] * 3 + [0] * 3)
+        v_null = evaluate_ledger(p_obj, digest, spec, lines_null, checkpoint=cp_null)
+        self.assertEqual(v_null["verdict"], "soglia_superata")
+        self.assertAlmostEqual(v_null["statistics"]["e_value"], 20.3023, places=3)
+        sens_null = v_null["sensitivity"]
+        self.assertEqual(sens_null["primary_verdict_m_null"], "soglia_superata")
+        self.assertEqual(sens_null["prudent_verdict_m_fail"], "prosegui")
+        self.assertEqual(sens_null["prudent_failures"], 3)
+        self.assertEqual(sens_null["prudent_trials"], 76)
+        self.assertAlmostEqual(sens_null["prudent_e_value"], 0.1624, places=3)
+        self.assertTrue(sens_null["verdict_changed"])
+        self.assertTrue(sens_null["claim_limited"])
+        self.assertEqual(sens_null["effective_claim_scope"], "evaluable_responses_only_sensitive_to_missingness")
+        diag_codes = [d["code"] for d in v_null["diagnostics"]]
+        self.assertIn("missingness_sensitivity_verdict_flip", diag_codes)
+        self.assertIn("claim_scope_limited_by_missingness", diag_codes)
+        self.assertTrue(any("Missingness sensitivity" in lim for lim in v_null["limitations"]))
+
+        # M_fail: 70 successes + 3 explicit failures + 3 successes => prosegui, different explanation!
+        _, lines_fail, cp_fail = _make_ledger(pol, [0] * 70 + [1] * 3 + [0] * 3)
+        v_fail = evaluate_ledger(p_obj, digest, spec, lines_fail, checkpoint=cp_fail)
+        self.assertEqual(v_fail["verdict"], "prosegui")
+        self.assertFalse(v_fail["sensitivity"]["verdict_changed"])
+        self.assertFalse(v_fail["sensitivity"]["claim_limited"])
+        self.assertNotEqual(v_null["sensitivity"]["explanation"], v_fail["sensitivity"]["explanation"])
+
+    def test_p0_brief_md_closure_label_scope_and_unanchored_tail(self) -> None:
+        from riskweir_core import render_brief, render_markdown
+
+        # A40 (open prosegui -> 'continua')
+        pol_open = _sample_policy(max_trials=500)
+        p_o, d_o, s_o = validate_policy_dict(pol_open)
+        _, lines_40, cp_40 = _make_ledger(pol_open, [0] * 40)
+        v_open = evaluate_ledger(p_o, d_o, s_o, lines_40, checkpoint=cp_40)
+        b_open = render_brief(v_open)
+        m_open = render_markdown(v_open)
+        self.assertLessEqual(len(b_open.encode("utf-8")), 1200)
+        self.assertIn("prosegui (continua)", b_open)
+        self.assertIn("unit=single item", b_open)
+        self.assertIn("population=test population", b_open)
+        self.assertIn("head_anchored=true unanchored_tail=0", b_open)
+        self.assertIn("(continua)", m_open)
+        self.assertIn("**Sampling unit:** single item", m_open)
+        self.assertIn("**Target population:** test population", m_open)
+
+        # A_cap (closed prosegui -> 'chiuso senza superamento', JSON verdict & exit 1 preserved)
+        pol_cap = _sample_policy(max_trials=40)
+        p_c, d_c, s_c = validate_policy_dict(pol_cap)
+        _, lines_cap, cp_cap = _make_ledger(pol_cap, [0] * 40)
+        v_cap = evaluate_ledger(p_c, d_c, s_c, lines_cap, checkpoint=cp_cap)
+        self.assertEqual(v_cap["verdict"], "prosegui")
+        self.assertTrue(v_cap["stopping"]["closed"])
+        self.assertFalse(v_cap["stopping"]["can_continue"])
+        b_cap = render_brief(v_cap)
+        m_cap = render_markdown(v_cap)
+        self.assertLessEqual(len(b_cap.encode("utf-8")), 1200)
+        self.assertIn("chiuso senza superamento: max_trials_reached", b_cap)
+        self.assertIn("chiuso senza superamento", m_cap)
+        self.assertIn("do not collect additional trials", m_cap)
+
+        # L_old_good: 73 trials anchored only at seq=40 => unanchored_tail_len=33, head_anchored=False
+        _, lines_73, _ = _make_ledger(pol_open, [0] * 73)
+        old_cp = {
+            "schema_version": "riskweir.checkpoint/1",
+            "family_id": p_o["family_id"],
+            "policy_digest": d_o,
+            "sequence": 40,
+            "entry_hash": json.loads(lines_73[39])["entry_hash"],
+        }
+        v_old = evaluate_ledger(p_o, d_o, s_o, lines_73, checkpoint=old_cp)
+        self.assertEqual(v_old["verdict"], "soglia_superata")
+        self.assertTrue(v_old["checkpoint"]["verified"])
+        self.assertFalse(v_old["checkpoint"]["head_anchored"])
+        self.assertEqual(v_old["checkpoint"]["unanchored_tail_len"], 33)
+        self.assertIn("checkpoint_head_unanchored", [d["code"] for d in v_old["diagnostics"]])
+        self.assertIn("head_anchored=false unanchored_tail=33", render_brief(v_old))
+        self.assertIn("unanchored_tail_len=33", render_markdown(v_old))
+
+        # L_short (truncated vs cp at 73) => incomparabile, unanchored_tail_len=None
+        cp_73 = {
+            "schema_version": "riskweir.checkpoint/1",
+            "family_id": p_o["family_id"],
+            "policy_digest": d_o,
+            "sequence": 73,
+            "entry_hash": json.loads(lines_73[72])["entry_hash"],
+        }
+        v_short = evaluate_ledger(p_o, d_o, s_o, lines_73[:40], checkpoint=cp_73)
+        self.assertEqual(v_short["verdict"], "incomparabile")
+        self.assertFalse(v_short["checkpoint"]["head_anchored"])
+        self.assertIsNone(v_short["checkpoint"]["unanchored_tail_len"])
+
+        # L_absent (no checkpoint) => unanchored_tail_len == head_sequence
+        v_abs = evaluate_ledger(p_o, d_o, s_o, lines_73, require_checkpoint=True)
+        self.assertEqual(v_abs["verdict"], "incomparabile")
+        self.assertFalse(v_abs["checkpoint"]["head_anchored"])
+        self.assertEqual(v_abs["checkpoint"]["unanchored_tail_len"], 73)
+
+    def test_p0_assignment_manifest_prefix_blocks_permutation_invariance_and_deadline(self) -> None:
+        manifest = [f"u-{i:03d}" for i in range(1, 101)]
+        slow_fail_set = {20, 40, 60, 80, 100}
+
+        def build_manifest_ledger(pol: dict[str, Any], order_1based: list[int], *, mutate=None) -> list[str]:
+            p_obj, dig, _ = validate_policy_dict(pol)
+            lin = _lineage_from_policy(p_obj)
+            prev = GENESIS_PREV_HASH
+            lines = []
+            for seq, unit_num in enumerate(order_1based, start=1):
+                ent = {
+                    "schema_version": "riskweir.run/1",
+                    "entry_type": "trial",
+                    "family_id": p_obj["family_id"],
+                    "policy_digest": dig,
+                    "sequence": seq,
+                    "recorded_at": "2026-12-13T10:00:00Z",
+                    "prev_hash": prev,
+                    "attempt_id": f"att-{unit_num:03d}",
+                    "unit_id": f"u-{unit_num:03d}",
+                    "seed": 5000 + unit_num,
+                    "cluster_id": None,
+                    "outcome": 1 if unit_num in slow_fail_set else 0,
+                    "unobservable_reason": None,
+                    "invalidation_reason": None,
+                    "lineage": dict(lin),
+                    "protocol_attestation": {
+                        "status": "attested_iid",
+                        "attested_by": "ci-runner",
+                        "sampling_plan_id": p_obj["lineage_pin"]["sampling_plan"]["plan_id"],
+                    },
+                }
+                if mutate is not None:
+                    mutate(unit_num, ent)
+                eh = compute_entry_hash(ent)
+                ent["entry_hash"] = eh
+                prev = eh
+                lines.append(canonical_json_bytes(ent).decode("utf-8"))
+            return lines
+
+        pol_pref = _sample_policy(max_trials=500, allow_entries_after_crossing=False)
+        pol_pref["lineage_pin"]["sampling_plan"]["assignment_manifest"] = manifest
+        pol_pref["lineage_pin"]["sampling_plan"]["evaluation_order"] = "assigned_prefix"
+        pol_pref["lineage_pin"]["sampling_plan"]["manifest_deadline_at"] = "2026-12-13T11:00:00Z"
+        p_obj, dig, spec = validate_policy_dict(pol_pref)
+
+        # 95 fast successes arrive first (missing u-020, u-040, u-060, u-080, u-100)
+        fast_95 = [i for i in range(1, 101) if i not in slow_fail_set]
+        v_95 = evaluate_ledger(p_obj, dig, spec, build_manifest_ledger(pol_pref, fast_95))
+        self.assertEqual(v_95["verdict"], "prosegui")
+        self.assertEqual(v_95["ledger"]["admissible_trials"], 19)
+        self.assertEqual(v_95["assignment"]["evaluated_prefix_len"], 19)
+        self.assertEqual(v_95["assignment"]["queued_out_of_order_trials"], 76)
+        self.assertEqual(v_95["assignment"]["pending_assigned_units"], 5)
+        self.assertEqual(v_95["assignment"]["blocking_gap_unit_id"], "u-020")
+        self.assertIn("out_of_order_prefix_blocked", [d["code"] for d in v_95["diagnostics"]])
+
+        # Permuting the 95 arrivals produces IDENTICAL statistics on the same complete prefix!
+        v_95_rev = evaluate_ledger(p_obj, dig, spec, build_manifest_ledger(pol_pref, list(reversed(fast_95))))
+        self.assertEqual(v_95["statistics"], v_95_rev["statistics"])
+        self.assertEqual(v_95["assignment"]["evaluated_prefix_len"], v_95_rev["assignment"]["evaluated_prefix_len"])
+
+        # Evaluating past manifest_deadline_at exposes overdue missing units
+        v_exp = evaluate_ledger(
+            p_obj, dig, spec, build_manifest_ledger(pol_pref, fast_95), as_of="2026-12-13T12:00:00Z"
+        )
+        self.assertEqual(v_exp["assignment"]["expired_missing_units"], ["u-020", "u-040", "u-060", "u-080", "u-100"])
+        self.assertIn("assigned_units_deadline_expired", [d["code"] for d in v_exp["diagnostics"]])
+
+        # Once all 100 arrive, planned order vs fast-first order vs reversed order produce IDENTICAL verdict & E_t (~0.0161)
+        all_planned = list(range(1, 101))
+        all_fast_first = fast_95 + sorted(slow_fail_set)
+        all_reversed = list(reversed(all_planned))
+        v_plan = evaluate_ledger(p_obj, dig, spec, build_manifest_ledger(pol_pref, all_planned))
+        v_ff = evaluate_ledger(p_obj, dig, spec, build_manifest_ledger(pol_pref, all_fast_first))
+        v_rev = evaluate_ledger(p_obj, dig, spec, build_manifest_ledger(pol_pref, all_reversed))
+        for vx in (v_plan, v_ff, v_rev):
+            self.assertEqual(vx["verdict"], "prosegui")
+            self.assertEqual(vx["assignment"]["evaluated_prefix_len"], 100)
+            self.assertEqual(vx["assignment"]["queued_out_of_order_trials"], 0)
+            self.assertAlmostEqual(vx["statistics"]["e_value"], 0.0161, places=3)
+        self.assertEqual(v_plan["statistics"], v_ff["statistics"])
+        self.assertEqual(v_plan["statistics"], v_rev["statistics"])
+
+        # Fixed-block evaluation (block_size=10): gap at index 19 => only 1 complete block (10 trials) evaluated
+        pol_blk = _sample_policy(max_trials=500)
+        pol_blk["lineage_pin"]["sampling_plan"]["assignment_manifest"] = manifest
+        pol_blk["lineage_pin"]["sampling_plan"]["evaluation_order"] = "assigned_blocks"
+        pol_blk["lineage_pin"]["sampling_plan"]["block_size"] = 10
+        pb_obj, pb_dig, pb_spec = validate_policy_dict(pol_blk)
+        v_blk = evaluate_ledger(pb_obj, pb_dig, pb_spec, build_manifest_ledger(pol_blk, fast_95))
+        self.assertEqual(v_blk["assignment"]["complete_blocks"], 1)
+        self.assertEqual(v_blk["assignment"]["evaluated_prefix_len"], 10)
+        self.assertEqual(v_blk["assignment"]["queued_out_of_order_trials"], 85)
+
+        # Unassigned unit_id outside manifest fails closed
+        bad_lines = build_manifest_ledger(
+            pol_pref, [1], mutate=lambda _, e: e.__setitem__("unit_id", "rogue-unit-999")
+        )
+        v_rogue = evaluate_ledger(p_obj, dig, spec, bad_lines)
+        self.assertEqual(v_rogue["verdict"], "incomparabile")
+        self.assertIn("unassigned_unit_id", [d["code"] for d in v_rogue["diagnostics"]])
+
+        # Attempt deadline enforcement: ingest converts expired attempt to failure (default fail-closed),
+        # and raw ledger claiming outcome=0 past deadline fails closed as deadline_violation
+        pol_dl = _sample_policy(max_trials=50)
+        pol_dl["lineage_pin"]["sampling_plan"]["assignment_manifest"] = ["u-001", "u-002"]
+        pol_dl["lineage_pin"]["sampling_plan"]["attempt_deadline_seconds"] = 5.0
+        pdl_obj, pdl_dig, pdl_spec = validate_policy_dict(pol_dl)
+        late_ok = build_manifest_ledger(
+            pol_dl, [1], mutate=lambda _, e: e.update({"elapsed_seconds": 9.5, "outcome": 0})
+        )
+        v_dl_bad = evaluate_ledger(pdl_obj, pdl_dig, pdl_spec, late_ok)
+        self.assertEqual(v_dl_bad["verdict"], "incomparabile")
+        self.assertIn("deadline_violation", [d["code"] for d in v_dl_bad["diagnostics"]])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            pp = td / "pol_dl.json"
+            pp.write_text(json.dumps(pol_dl), encoding="utf-8")
+            lp = td / "lin.json"
+            lp.write_text(json.dumps(_lineage_from_policy(pol_dl)), encoding="utf-8")
+            inp = td / "in.jsonl"
+            inp.write_text(
+                json.dumps({"attempt_id": "a1", "unit_id": "u-001", "seed": 1, "outcome": 0, "elapsed_seconds": 8.0}) + "\n",
+                encoding="utf-8",
+            )
+            led = td / "led.jsonl"
+            r = subprocess.run(
+                [
+                    sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "ingest",
+                    "--policy", str(pp), "--ledger", str(led), "--input", str(inp),
+                    "--lineage-file", str(lp), "--attested-by", "ci-runner",
+                    "--recorded-at", "2026-12-13T10:00:00Z",
+                ],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            row = json.loads(led.read_text(encoding="utf-8").strip())
+            self.assertEqual(row["outcome"], 1)
+            self.assertEqual(row["outcome_origin"], "timeout")
+            self.assertEqual(row["assigned_index"], 0)
 
 
 if __name__ == "__main__":

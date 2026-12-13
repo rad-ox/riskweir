@@ -14,7 +14,8 @@ mc:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -B evals/monte_carlo_validation.py
 
 skill-check:
-	$(PYTHON) -B scripts/validate_skill.py --skill-dir . --json
+	@skill_dir="."; if [ -f "skills/riskweir/SKILL.md" ]; then skill_dir="skills/riskweir"; fi; \
+	$(PYTHON) -B scripts/validate_skill.py --skill-dir "$$skill_dir" --json
 
 svg-check:
 	$(PYTHON) -B scripts/check_svg.py
@@ -40,8 +41,10 @@ install:
 	done
 	mkdir -p "$(PREFIX_BIN)" "$(COPILOT_SKILLS)" "$(AGENTS_SKILLS)"
 	ln -sfn "$(CURDIR)/scripts/riskweir" "$(PREFIX_BIN)/riskweir"
-	ln -sfn "$(CURDIR)" "$(COPILOT_SKILLS)/riskweir"
-	ln -sfn "$(CURDIR)" "$(AGENTS_SKILLS)/riskweir"
+	@skill_src="$(CURDIR)"; \
+	if [ -f "$(CURDIR)/skills/riskweir/SKILL.md" ]; then skill_src="$(CURDIR)/skills/riskweir"; fi; \
+	ln -sfn "$$skill_src" "$(COPILOT_SKILLS)/riskweir"; \
+	ln -sfn "$$skill_src" "$(AGENTS_SKILLS)/riskweir"
 	@printf 'Installed Riskweir CLI and skill links from %s\n' "$(CURDIR)"
 
 uninstall:

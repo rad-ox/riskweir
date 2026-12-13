@@ -18,6 +18,9 @@
     "ledger",
     "checkpoint",
     "statistics",
+    "observation",
+    "sensitivity",
+    "assignment",
     "stopping",
     "diagnostics",
     "assumptions",
@@ -74,16 +77,44 @@
     "checkpoint": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["provided", "verified", "anchored_sequence", "anchored_hash"],
+      "required": [
+        "provided",
+        "verified",
+        "anchored_sequence",
+        "anchored_hash",
+        "head_anchored",
+        "unanchored_tail_len"
+      ],
       "properties": {
         "provided": { "type": "boolean" },
         "verified": { "type": ["boolean", "null"] },
         "anchored_sequence": { "type": ["integer", "null"] },
-        "anchored_hash": { "type": ["string", "null"] }
+        "anchored_hash": { "type": ["string", "null"] },
+        "head_anchored": { "type": "boolean" },
+        "unanchored_tail_len": { "type": ["integer", "null"], "minimum": 0 }
       }
     },
     "statistics": {
       "type": ["object", "null"]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim_scope", "policy_explicit", "mappings", "origin_counts"],
+      "properties": {
+        "claim_scope": { "enum": ["all_attempted_units", "evaluable_responses_only"] },
+        "policy_explicit": { "type": "boolean" },
+        "mappings": { "type": ["object", "null"] },
+        "origin_counts": { "type": "object" }
+      }
+    },
+    "sensitivity": {
+      "type": ["object", "null"],
+      "description": "Prudent recalculation counting unobservable (null) trials as failures (M_null vs M_fail); null when verdict is incomparabile."
+    },
+    "assignment": {
+      "type": ["object", "null"],
+      "description": "Pre-registered ID manifest, out-of-order queue, evaluated prefix/block progress, and deadline reconciliation; null when arrival order without manifest is used."
     },
     "stopping": {
       "type": "object",

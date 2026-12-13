@@ -141,18 +141,28 @@ def install(entries, open_file):
 
 def local_entries():
     entries = {}
-    candidates = [source / path for path in files]
+    skill_md_fallback = source / "skills" / "riskweir" / "SKILL.md"
+    for rel in files:
+        path = source / rel
+        if rel == PurePosixPath("SKILL.md") and not path.exists() and skill_md_fallback.is_file():
+            if any((source / parent).is_symlink() for parent in (PurePosixPath("skills"), PurePosixPath("skills/riskweir"), PurePosixPath("skills/riskweir/SKILL.md"))):
+                raise ValueError("unexpected symlink: skills/riskweir/SKILL.md")
+            entries[rel] = skill_md_fallback
+            continue
+        if any((source / parent).is_symlink() for parent in (rel, *rel.parents)):
+            raise ValueError(f"unexpected symlink: {rel}")
+        if path.is_file():
+            entries[rel] = path
     for tree in sorted(trees):
         directory = source / tree
         if directory.is_symlink():
             raise ValueError(f"unexpected symlink: {tree}")
-        candidates.extend(directory.rglob("*"))
-    for path in candidates:
-        relative = PurePosixPath(path.relative_to(source))
-        if any((source / parent).is_symlink() for parent in (relative, *relative.parents)):
-            raise ValueError(f"unexpected symlink: {relative}")
-        if path.is_file():
-            entries[relative] = path
+        for path in directory.rglob("*"):
+            relative = PurePosixPath(path.relative_to(source))
+            if any((source / parent).is_symlink() for parent in (relative, *relative.parents)):
+                raise ValueError(f"unexpected symlink: {relative}")
+            if path.is_file():
+                entries[relative] = path
     return entries
 
 
@@ -170,11 +180,15 @@ def archive_entries(bundle):
         raise ValueError("expected one Free archive root containing scripts/riskweir")
     root = roots.pop()
     entries = {}
+    nested_skill_md = None
     for path, item in members:
         if not path.is_relative_to(root):
             continue
         relative = path.relative_to(root)
         if not relative.parts or relative.is_absolute() or ".." in relative.parts:
+            continue
+        if relative == PurePosixPath("skills/riskweir/SKILL.md") and item.isreg():
+            nested_skill_md = item
             continue
         selected = relative in files or relative.parts[0] in trees
         if not selected or (item.isdir() and relative not in files):
@@ -182,6 +196,8 @@ def archive_entries(bundle):
         if not item.isreg() or relative in entries:
             raise ValueError(f"invalid or duplicate archive entry: {relative}")
         entries[relative] = item
+    if PurePosixPath("SKILL.md") in files and PurePosixPath("SKILL.md") not in entries and nested_skill_md is not None:
+        entries[PurePosixPath("SKILL.md")] = nested_skill_md
     return entries
 
 

@@ -49,5 +49,5 @@ Use `./scripts/riskweir` or `python3 -B scripts/riskweir.py` from the package ro
 ## Gotchas & Output Contract
 
 - Route deterministic checks to DRIFT, green-PR test adequacy to Countergreen, claim verification to Assertide, dependency checks to Keelpin, and specs to Walden. Hand off only Riskweir's statistical evidence.
-- Record unobservable attempts as `outcome: null` with `unobservable_reason`; they stay in the chain, not in admissible trials. Policy caps (`max_unobservable_count`, `max_unobservable_rate`) fail closed.
-- Surface the verdict, family and policy digest, rule and threshold, ledger counts/head/integrity, checkpoint verification, statistics (or why withheld), stopping reason and crossing step, and diagnostics.
+- Record unobservable attempts as `outcome: null` with `unobservable_reason` (or pin `observation_policy` for uniform timeout/runner/scorer mappings). Check `sensitivity` (`M_null` vs `M_fail`): if counting `null` as failure flips the crossing, restrict the claim.
+- Surface the verdict (distinguishing open `continua` vs closed `chiuso senza superamento`), sampling unit and population, claim scope, family and policy digest, rule and threshold, ledger counts/head/integrity, `head_anchored`/`unanchored_tail_len`, assignment prefix/gaps if manifest-bound, statistics (or why withheld), stopping reason and crossing step, and diagnostics.

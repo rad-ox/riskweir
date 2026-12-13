@@ -258,6 +258,28 @@ def safe_exp_e(log_e: float) -> float | None:
     return math.exp(log_e)
 
 
+def p_star_budget_explanation(
+    spec: EProcessSpec,
+    *,
+    max_trials: int | None = None,
+    cost_per_trial: float | None = None,
+) -> str:
+    """Explain the operational budget impact of the zero-drift break-even failure rate p*."""
+    p_star = spec.zero_drift_failure_rate
+    horizon_part = f" within the {max_trials}-trial horizon" if max_trials is not None else ""
+    cost_part = (
+        f" (max horizon budget {max_trials * cost_per_trial:.4g} at {cost_per_trial:.4g}/trial)"
+        if max_trials is not None and cost_per_trial is not None
+        else ""
+    )
+    return (
+        f"Break-even failure rate p*={p_star:.4f} ({p_star * 100:.2f}%) for fixed q={spec.alternative_q:.4g} "
+        f"vs theta0={spec.null_threshold:.4g}: true failure rates in [{p_star:.4f}, {spec.null_threshold:.4f}) "
+        f"satisfy H1 yet produce non-positive expected log-E growth per trial, spending trials toward futility or "
+        f"horizon truncation{horizon_part}{cost_part}. Calibrate q closer to expected p or adjust max_trials before data collection."
+    )
+
+
 @dataclass(frozen=True)
 class EProcessResult:
     """Result of running `bernoulli_lr_v1` over an ordered sequence of binary outcomes."""

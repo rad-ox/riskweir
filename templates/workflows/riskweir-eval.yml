@@ -1,0 +1,24 @@
+name: Riskweir Sequential Eval
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Keep the checkpoint in protected storage (protected branch/artifact) outside the ledger.
+      # Pin rad-ox/riskweir to a release commit SHA in production.
+      - uses: rad-ox/riskweir@main
+        with:
+          policy: evals/eval-policy.json
+          ledger: evals/eval-runs.jsonl
+          checkpoint: protected/checkpoint.json
+          require-checkpoint: "true"
+          mode: shadow
+          write-summary: "true"
