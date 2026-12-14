@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0 (2026-12-14)
+
+- **Free statistical & operational hardening (P0):** Aligned pre-registered `observation_policy` and `claim_scope` across neutral, promptfoo, Inspect, and pytest adapters with `outcome_origin` preserved; added prudent missingness sensitivity recalculation (`M_null` vs `M_fail`) with explicit claim limitations; exposed readable closure labels (`chiuso senza superamento` vs `continua`) and sampling unit/population in `brief`/`md` reports; added `assignment_manifest` with out-of-order queue, `assigned_prefix`/`assigned_blocks` evaluation, and deadlines; exposed `head_anchored` and `unanchored_tail_len` in `evaluate`.
+- **Pro planning, paired betting & QUORUM (P1):** Added futility-aware and cost-aware `power-plan` with `p*` budget guidance; added paired bounded-difference betting e-process (`paired_bounded_bet_v1`) with task/group replicate aggregation; added optional QUORUM `matching_proof` preserving `owner_decision: null` and ALPHA orthogonality.
+- **Enterprise head custody (P1):** Added offline anti-fork CAS head custody registry (`head-cas`) and optional custody metadata in `riskweir.sequential@1`.
+- **GitHub Action & isolated skill bundle:** Exposed root composite `action.yml` with `templates/workflows/riskweir-eval.yml` and isolated the public Agent Skill bundle under `skills/riskweir/` in `scripts/export_public.py`.
+
 ## v0.1.0 (2026-12-12) — ALPHA (Free, Pro, Enterprise)
 
 - Slice 0: Bernoulli e-process `bernoulli_lr_v1`, hand-checkable test vectors, and Monte Carlo validation.

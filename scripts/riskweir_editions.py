@@ -99,7 +99,7 @@ def read_version() -> str:
     if os.path.isfile(version_file):
         with open(version_file, encoding="utf-8") as file:
             return file.read().strip()
-    return "0.1.0"
+    return "0.2.0"
 
 
 def doctor_report() -> dict[str, object]:
