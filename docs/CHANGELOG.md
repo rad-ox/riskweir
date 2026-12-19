@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 (2026-12-19)
+
+- **R1 scope fix, Free advisory export & Pro `batch all_of`:** Fixed R1 evidence/Action scope boundaries, added Free local unsigned advisory `export-evidence` and rough `estimate` preview, and added Pro conjunctive `batch` `all_of` evaluation.
+- **Policy-pinned `allowed_source_adapters` (`riskweir.policy/1`):** Added optional fail-closed `allowed_source_adapters` declaration in policy (preserving the default `neutral|promptfoo|inspect|pytest` set when omitted) so new runner adapters can be admitted via policy without patching engine code.
+- **Modular core & routing hygiene:** Split `riskweir_core` into cohesive stdlib modules behind a compatibility facade, added exact 1200-trial theory notes and 6-tool selector, and tightened `SKILL.md` cross-exclusions and public export guards.
+
 ## v0.2.0 (2026-12-14)
 
 - **Free statistical & operational hardening (P0):** Aligned pre-registered `observation_policy` and `claim_scope` across neutral, promptfoo, Inspect, and pytest adapters with `outcome_origin` preserved; added prudent missingness sensitivity recalculation (`M_null` vs `M_fail`) with explicit claim limitations; exposed readable closure labels (`chiuso senza superamento` vs `continua`) and sampling unit/population in `brief`/`md` reports; added `assignment_manifest` with out-of-order queue, `assigned_prefix`/`assigned_blocks` evaluation, and deadlines; exposed `head_anchored` and `unanchored_tail_len` in `evaluate`.

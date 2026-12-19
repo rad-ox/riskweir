@@ -15,18 +15,20 @@ _COMMANDS = {
     "evaluate": "Deterministically evaluate a ledger against a pinned policy (read-only).",
     "verify": "Recompute verdict from policy+ledger and verify a saved verdict JSON.",
     "validate-policy": "Validate eval-policy.json and print canonical digest + constants.",
+    "estimate": "Rough Free pre-run preview of required units and inconclusive probability.",
     "checkpoint": "Verify hash chain integrity and emit an anchorable checkpoint JSON.",
     "ingest": "Append external runner outcomes into eval-runs.jsonl without rewriting history.",
     "record-event": "Append a non-positive stop or retroactive invalidation record.",
+    "export-evidence": "Export RFC 8785 evidence/1 receipts (Free: unsigned advisory; Enterprise: sshsig + head-cas).",
+    "verify-evidence": "Verify evidence/1 receipts offline (Free: unsigned advisory; Enterprise: sshsig + head-cas).",
     "doctor": "Inspect active Riskweir edition, runtime, and enabled capabilities.",
 }
+_EVIDENCE_COMMANDS = ("export-evidence", "verify-evidence")
 _GATED_COMMANDS = {
     "batch": ("pro", "Sweep a manifest of families with pre-registered alpha allocation."),
     "power-plan": ("pro", "Exact finite-horizon power and stopping-time calibration."),
     "quorum": ("pro", "21 QUORUM paired multi-agent causal authority ablation at the sink."),
     "paired": ("pro", "Paired per-task bounded-difference e-process with group/replica aggregation."),
-    "export-evidence": ("enterprise", "Export RFC 8785 evidence/1 (riskweir.sequential@1) receipts."),
-    "verify-evidence": ("enterprise", "Verify evidence/1 receipts and detached sshsig attestations."),
     "sign-policy": ("enterprise", "Sign policies and checkpoints with OpenSSH sshsig."),
     "head-cas": ("enterprise", "Compare-and-swap external head custody registry for anti-fork control."),
 }
@@ -99,13 +101,20 @@ def build_parser():
     parser = RiskweirArgumentParser(prog="riskweir", description=_DESCRIPTION)
     parser.add_argument("--version", action=ShowVersion, nargs=0, help="show program's version number and exit")
     sub = parser.add_subparsers(dest="command", required=True)
-    parsers = {name: sub.add_parser(name, help=help_text) for name, help_text in _COMMANDS.items()}
+    parsers = {}
+    for name, help_text in _COMMANDS.items():
+        if name in _EVIDENCE_COMMANDS:
+            ev_p = sub.add_parser(name, help=help_text, add_help=False)
+            ev_p.add_argument("plugin_args", nargs=argparse.REMAINDER)
+            parsers[name] = ev_p
+        else:
+            parsers[name] = sub.add_parser(name, help=help_text)
     for feature, (tier, help_text) in _GATED_COMMANDS.items():
         gated = sub.add_parser(feature, help=f"[{tier.title()}] {help_text}", add_help=False)
         gated.add_argument("plugin_args", nargs=argparse.REMAINDER)
         gated.set_defaults(func=_make_gated_handler(feature, tier))
 
-    _configure_subparsers(parsers)
+    _configure_subparsers({k: v for k, v in parsers.items() if k not in _EVIDENCE_COMMANDS})
     return parser
 
 
@@ -128,6 +137,17 @@ def _configure_subparsers(parsers) -> None:
                         help="Output format to stdout (default: md)")
     p_eval.add_argument("--json", action="store_true", help="Alias for --format json")
     p_eval.add_argument("--as-of", help="Optional UTC RFC3339 Z timestamp for manifest deadline reconciliation")
+
+    p_est = parsers["estimate"]
+    p_est.add_argument("--policy", help="Optional path to eval-policy.json")
+    p_est.add_argument("--theta0", type=float, help="Null failure rate threshold (when --policy is omitted)")
+    p_est.add_argument("--q", type=float, help="Pre-registered alternative failure rate q < theta0")
+    p_est.add_argument("--alpha", type=float, help="Significance level alpha in (0, 1)")
+    p_est.add_argument("--max-trials", type=int, help="Planned horizon T (must match policy max_trials if pinned)")
+    p_est.add_argument("--expected-p", type=float, help="Expected failure rate in [0, 1] (default: q)")
+    p_est.add_argument("--format", choices=("brief", "md", "json"), default="md",
+                       help="Output format to stdout (default: md)")
+    p_est.add_argument("--json", action="store_true", help="Alias for --format json")
     parsers["verify"].add_argument("--verdict", required=True, help="Path to saved riskweir.verdict/1 JSON")
     parsers["verify"].add_argument("--as-of", help="Optional UTC RFC3339 Z timestamp matching the saved verdict")
 
@@ -168,6 +188,10 @@ def main(argv: list[str] | None = None) -> int:
     if raw_argv in (["--help"], ["-h"]):
         _print_help()
         return 0
+    if raw_argv and raw_argv[0] in _EVIDENCE_COMMANDS:
+        import riskweir_evidence
+
+        return int(riskweir_evidence.main(raw_argv[0], raw_argv[1:]))
     if raw_argv and raw_argv[0] in _GATED_COMMANDS:
         feature = raw_argv[0]
         tier, _ = _GATED_COMMANDS[feature]
@@ -175,6 +199,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(raw_argv)
     if args.command in _GATED_COMMANDS:
         return int(args.func(args))
+    if args.command in _EVIDENCE_COMMANDS:
+        import riskweir_evidence
+
+        return int(riskweir_evidence.main(args.command, args.plugin_args))
     import riskweir_core
 
     return int(getattr(riskweir_core, args.func)(args))

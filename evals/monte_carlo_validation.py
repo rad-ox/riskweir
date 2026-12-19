@@ -18,6 +18,7 @@ characteristics; they do not replace Ville's anytime-valid inequality proof.
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal, localcontext
 import json
 import math
 from pathlib import Path
@@ -258,6 +259,32 @@ def _simulate_optional_stopping(
     }
 
 
+def _exact_iid_hitting_prob(cutoffs: list[int], p_val: float) -> float:
+    """Exact absorbing-state DP hitting probability P(exists t <= T: K_t <= cutoffs[t]) under IID Bernoulli(p)."""
+    with localcontext() as ctx:
+        ctx.prec = 50
+        pd = Decimal(str(p_val))
+        qd = Decimal(1) - pd
+        active: dict[int, Decimal] = {0: Decimal(1)}
+        hit = Decimal(0)
+        for t in range(1, len(cutoffs)):
+            c = cutoffs[t]
+            nxt: dict[int, Decimal] = {}
+            for k, mass in active.items():
+                ms = mass * qd
+                if k <= c:
+                    hit += ms
+                else:
+                    nxt[k] = nxt.get(k, Decimal(0)) + ms
+                mf = mass * pd
+                if k + 1 <= c:
+                    hit += mf
+                else:
+                    nxt[k + 1] = nxt.get(k + 1, Decimal(0)) + mf
+            active = nxt
+        return float(hit)
+
+
 def _simulate_phacking_comparison(cfg: dict[str, Any]) -> dict[str, Any]:
     """Compare Riskweir append-only e-process vs naive alpha-refinancing and fixed-n peeking."""
     spec = EProcessSpec(cfg["theta0"], cfg["q"], cfg["alpha"])
@@ -280,6 +307,14 @@ def _simulate_phacking_comparison(cfg: dict[str, Any]) -> dict[str, Any]:
             else:
                 break
         cutoff_by_n[n] = max_k
+
+    # Precompute exact Riskweir append-only crossing cutoff k_max(t) for exact DP theory column
+    rw_cutoff_by_t: list[int] = [-1] * (total_horizon + 1)
+    rw_max_k = -1
+    for t in range(1, total_horizon + 1):
+        while rw_max_k + 1 <= t and spec.exact_crossed(t - (rw_max_k + 1), rw_max_k + 1):
+            rw_max_k += 1
+        rw_cutoff_by_t[t] = rw_max_k
 
     # Single-rerun cutoff at n = per_rerun (for n=60, theta0=0.05, alpha=0.05 -> k <= 0)
     rerun_cutoff = cutoff_by_n[per_rerun]
@@ -335,11 +370,17 @@ def _simulate_phacking_comparison(cfg: dict[str, Any]) -> dict[str, Any]:
     rr_ci = clopper_pearson_two_sided_ci(naive_rerun_cross, replications, 0.95)
     pk_ci = clopper_pearson_two_sided_ci(naive_peek_cross, replications, 0.95)
 
-    # Exact theoretical family-wise Type I error for naive 20-rerun reset (k=0 on n=60):
-    single_rerun_size = (1.0 - true_p) ** per_rerun if rerun_cutoff == 0 else None
-    theoretical_rerun_fwer = (
-        1.0 - (1.0 - single_rerun_size) ** reruns if single_rerun_size is not None else None
-    )
+    # Exact theoretical Type I error across the 1,200-trial IID boundary-null horizon (p = theta_0 = 0.05):
+    theoretical_riskweir_type1 = _exact_iid_hitting_prob(rw_cutoff_by_t, true_p)
+    theoretical_peeking_type1 = _exact_iid_hitting_prob(cutoff_by_n, true_p)
+    with localcontext() as ctx:
+        ctx.prec = 50
+        single_rerun_size = float((Decimal(1) - Decimal(str(true_p))) ** per_rerun) if rerun_cutoff == 0 else None
+        theoretical_rerun_fwer = (
+            float(Decimal(1) - (Decimal(1) - (Decimal(1) - Decimal(str(true_p))) ** per_rerun) ** reruns)
+            if rerun_cutoff == 0
+            else None
+        )
 
     return {
         "id": cfg["id"],
@@ -349,10 +390,14 @@ def _simulate_phacking_comparison(cfg: dict[str, Any]) -> dict[str, Any]:
         "replications": replications,
         "alpha": cfg["alpha"],
         "rerun_fixed_n_cutoff_failures": rerun_cutoff,
+        "single_rerun_exact_type1": single_rerun_size,
         "theoretical_naive_rerun_fwer": theoretical_rerun_fwer,
+        "theoretical_riskweir_append_only": theoretical_riskweir_type1,
+        "theoretical_naive_continuous_peeking": theoretical_peeking_type1,
         "riskweir_append_only": {
             "crossed_count": riskweir_cross,
             "empirical_type1": riskweir_cross / replications,
+            "exact_theoretical_type1": theoretical_riskweir_type1,
             "ci95_low": rw_ci[0],
             "ci95_high": rw_ci[1],
             "passes": (riskweir_cross / replications) <= cfg["alpha"] or rw_ci[0] <= cfg["alpha"],
@@ -360,6 +405,7 @@ def _simulate_phacking_comparison(cfg: dict[str, Any]) -> dict[str, Any]:
         "naive_alpha_refinancing_reruns": {
             "crossed_count": naive_rerun_cross,
             "empirical_type1": naive_rerun_cross / replications,
+            "exact_theoretical_type1": theoretical_rerun_fwer,
             "ci95_low": rr_ci[0],
             "ci95_high": rr_ci[1],
             "inflated_above_alpha": rr_ci[0] > cfg["alpha"],
@@ -367,6 +413,7 @@ def _simulate_phacking_comparison(cfg: dict[str, Any]) -> dict[str, Any]:
         "naive_continuous_fixed_n_peeking": {
             "crossed_count": naive_peek_cross,
             "empirical_type1": naive_peek_cross / replications,
+            "exact_theoretical_type1": theoretical_peeking_type1,
             "ci95_low": pk_ci[0],
             "ci95_high": pk_ci[1],
             "inflated_above_alpha": pk_ci[0] > cfg["alpha"],
@@ -821,13 +868,15 @@ def render_markdown_report(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 2. Multi-Rerun p-Hacking Stress Test Under $H_0$ ($p = \\theta_0 = 0.05$, 20 reruns × 60 trials = 1200 trials, $N=10{,}000$)",
+            "## 2. Multi-Rerun p-Hacking Stress Test Under $H_0$ ($p = \\theta_0 = 0.05$, 20 reruns × 60 trials = 1200 IID trials, $N=10{,}000$)",
             "",
-            "| Strategy | Crossed / $N$ | Empirical Type I | 95% CI | Outcome vs $\\alpha = 0.05$ |",
-            "|---|---:|---:|---|---|",
-            f"| **Riskweir append-only (`bernoulli_lr_v1`, no $\\alpha$ reset)** | {rw['crossed_count']} / {ph['replications']} | **{rw['empirical_type1']:.4f}** | [{rw['ci95_low']:.4f}, {rw['ci95_high']:.4f}] | Controlled ($\\le 0.05$) |",
-            f"| Naive $\\alpha$-refinancing across 20 reruns (theory: {ph['theoretical_naive_rerun_fwer']:.4f}) | {rr['crossed_count']} / {ph['replications']} | **{rr['empirical_type1']:.4f}** | [{rr['ci95_low']:.4f}, {rr['ci95_high']:.4f}] | Inflated ($\\gg 0.05$) |",
-            f"| Naive continuous fixed-$n$ binomial peeking | {pk['crossed_count']} / {ph['replications']} | **{pk['empirical_type1']:.4f}** | [{pk['ci95_low']:.4f}, {pk['ci95_high']:.4f}] | Inflated ($> 0.05$) |",
+            "*(Benchmark operating characteristics under the IID boundary-null model $p = \\theta_0 = 0.05, q = 0.01, \\alpha = 0.05$; these are not observed production failure rates. Single 60-trial binomial clean-run size: $0.95^{60} = 4.60698\\% < 5\\%$ nominal $\\alpha$.)*",
+            "",
+            "| Strategy | Exact Theory (1,200 IID) | Crossed / $N$ (MC) | Empirical Type I (MC) | 95% CI | Outcome vs $\\alpha = 0.05$ |",
+            "|---|---:|---:|---:|---|---|",
+            f"| **Riskweir append-only (`bernoulli_lr_v1`, no $\\alpha$ reset)** | **{rw['exact_theoretical_type1'] * 100:.5f}%** | {rw['crossed_count']} / {ph['replications']} | **{rw['empirical_type1']:.4f}** | [{rw['ci95_low']:.4f}, {rw['ci95_high']:.4f}] | Controlled ($\\le 0.05$) |",
+            f"| Naive $\\alpha$-refinancing across 20 reruns (reset every 60 trials) | **{rr['exact_theoretical_type1'] * 100:.5f}%** | {rr['crossed_count']} / {ph['replications']} | **{rr['empirical_type1']:.4f}** | [{rr['ci95_low']:.4f}, {rr['ci95_high']:.4f}] | Inflated ($\\gg 0.05$) |",
+            f"| Naive continuous fixed-$n$ binomial peeking (every trial) | **{pk['exact_theoretical_type1'] * 100:.5f}%** | {pk['crossed_count']} / {ph['replications']} | **{pk['empirical_type1']:.4f}** | [{pk['ci95_low']:.4f}, {pk['ci95_high']:.4f}] | Inflated ($> 0.05$) |",
             "",
             "## 3. Power & Stopping Time Under $H_1$ ($\\theta_0 = 0.05, q = 0.01, \\alpha = 0.05$)",
             "",

@@ -13,12 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Keep the checkpoint in protected storage (protected branch/artifact) outside the ledger.
-      # Pin rad-ox/riskweir to a release commit SHA in production.
-      - uses: rad-ox/riskweir@main
+      # Pin rad-ox/riskweir to a full 40-char release commit SHA in production.
+      - uses: rad-ox/riskweir@v0.3.0
         with:
           policy: evals/eval-policy.json
           ledger: evals/eval-runs.jsonl
           checkpoint: protected/checkpoint.json
           require-checkpoint: "true"
+          required-scope: policy
           mode: shadow
           write-summary: "true"

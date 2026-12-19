@@ -18,10 +18,13 @@ _CAPABILITIES: tuple[tuple[str, ...], ...] = (
     (
         "evaluate",
         "validate-policy",
+        "estimate",
         "ingest",
         "checkpoint",
         "record-event",
         "verify",
+        "export-evidence",
+        "verify-evidence",
         "doctor",
     ),
     (
@@ -31,8 +34,8 @@ _CAPABILITIES: tuple[tuple[str, ...], ...] = (
         "paired",
     ),
     (
-        "export-evidence",
-        "verify-evidence",
+        "export-evidence-signed",
+        "verify-evidence-signed",
         "sign-policy",
         "head-cas",
     ),
@@ -99,7 +102,7 @@ def read_version() -> str:
     if os.path.isfile(version_file):
         with open(version_file, encoding="utf-8") as file:
             return file.read().strip()
-    return "0.2.0"
+    return "0.3.0"
 
 
 def doctor_report() -> dict[str, object]:

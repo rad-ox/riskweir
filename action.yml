@@ -17,8 +17,11 @@ inputs:
     description: "Summary output format: brief, md, or json."
     default: "md"
   mode:
-    description: 'shadow reports all verdicts without blocking; gate passes only soglia_superata (exit 0). Tool/config errors (exit 3) fail in both modes.'
+    description: 'shadow reports all verdicts without blocking; gate passes only soglia_superata with required-scope satisfied (exit 0). Tool/config errors (exit 3) fail in both modes.'
     default: "shadow"
+  required-scope:
+    description: 'Required effective claim scope in gate mode: policy (match policy declared claim_scope), all_attempted_units, evaluable_responses_only, or any.'
+    default: "policy"
   write-summary:
     description: "Append the rendered verdict card to the GitHub Step Summary."
     default: "true"
@@ -32,6 +35,18 @@ outputs:
   action-authority:
     description: 'Always "none"; statistical verdicts never authorize deploy or release.'
     value: ${{ steps.evaluate.outputs.action-authority }}
+  declared-scope:
+    description: "Policy declared claim_scope (all_attempted_units or evaluable_responses_only)."
+    value: ${{ steps.evaluate.outputs.declared-scope }}
+  effective-scope:
+    description: "Effective claim scope after missingness sensitivity (M_null vs M_fail)."
+    value: ${{ steps.evaluate.outputs.effective-scope }}
+  claim-restricted:
+    description: 'Whether missingness sensitivity, incomplete prefix, or incomparability restricted the claim ("true" or "false").'
+    value: ${{ steps.evaluate.outputs.claim-restricted }}
+  scope-satisfied:
+    description: 'Whether the verdict satisfies required-scope ("true" or "false").'
+    value: ${{ steps.evaluate.outputs.scope-satisfied }}
 runs:
   using: composite
   steps:
@@ -45,6 +60,7 @@ runs:
         RW_REQUIRE_CHECKPOINT: ${{ inputs.require-checkpoint }}
         RW_FORMAT: ${{ inputs.format }}
         RW_MODE: ${{ inputs.mode }}
+        RW_REQUIRED_SCOPE: ${{ inputs.required-scope }}
         RW_WRITE_SUMMARY: ${{ inputs.write-summary }}
       run: |
         python3 -I -B -X utf8 - <<'PY'
@@ -62,6 +78,7 @@ runs:
         req_cp = os.environ.get("RW_REQUIRE_CHECKPOINT", "false").strip().lower() == "true"
         fmt = os.environ.get("RW_FORMAT", "md").strip() or "md"
         mode = os.environ.get("RW_MODE", "shadow").strip() or "shadow"
+        req_scope = os.environ.get("RW_REQUIRED_SCOPE", "policy").strip() or "policy"
         write_summary = os.environ.get("RW_WRITE_SUMMARY", "true").strip().lower() == "true"
 
         if fmt not in {"brief", "md", "json"}:
@@ -69,6 +86,9 @@ runs:
             raise SystemExit(3)
         if mode not in {"shadow", "gate"}:
             print(f"riskweir action: unsupported mode {mode!r}", file=sys.stderr)
+            raise SystemExit(3)
+        if req_scope not in {"policy", "all_attempted_units", "evaluable_responses_only", "any"}:
+            print(f"riskweir action: unsupported required-scope {req_scope!r}", file=sys.stderr)
             raise SystemExit(3)
 
         val = subprocess.run([sys.executable, "-B", str(cli), "validate-policy", "--policy", policy, "--json"],
@@ -86,12 +106,45 @@ runs:
 
         json_proc = subprocess.run([sys.executable, "-B", str(cli), "evaluate", *common, "--json"],
                                    text=True, capture_output=True)
+        doc = {}
         verdict = ""
         if json_proc.stdout.strip():
             try:
-                verdict = str(json.loads(json_proc.stdout).get("verdict") or "")
+                doc = json.loads(json_proc.stdout)
+                verdict = str(doc.get("verdict") or "")
             except ValueError:
+                doc = {}
                 verdict = ""
+
+        obs = doc.get("observation") if isinstance(doc, dict) else None
+        sens = doc.get("sensitivity") if isinstance(doc, dict) else None
+        asgn = doc.get("assignment") if isinstance(doc, dict) else None
+        declared_scope = str(obs.get("claim_scope") or "evaluable_responses_only") if isinstance(obs, dict) else "evaluable_responses_only"
+        effective_scope = str(sens.get("effective_claim_scope") or "") if isinstance(sens, dict) else ""
+        claim_limited = bool(sens.get("claim_limited")) if isinstance(sens, dict) else (verdict == "incomparabile")
+        prefix_complete = (
+            True
+            if not isinstance(asgn, dict)
+            else (int(asgn.get("queued_out_of_order_trials", 0)) == 0 and not (asgn.get("expired_missing_units") or []))
+        )
+        claim_restricted = claim_limited or (not prefix_complete) or (verdict == "incomparabile")
+        target_scope = declared_scope if req_scope == "policy" else req_scope
+        if verdict != "soglia_superata":
+            scope_satisfied = False
+        elif target_scope == "any":
+            scope_satisfied = True
+        elif target_scope == "all_attempted_units":
+            scope_satisfied = (
+                effective_scope == "all_attempted_units"
+                and not claim_limited
+                and prefix_complete
+            )
+        else:
+            scope_satisfied = effective_scope in {
+                "all_attempted_units",
+                "evaluable_responses_only",
+                "evaluable_responses_only_sensitive_to_missingness",
+            }
 
         if fmt == "json":
             render_proc = json_proc
@@ -111,6 +164,10 @@ runs:
                 fh.write(f"verdict={verdict}\n")
                 fh.write(f"exit-code={rc}\n")
                 fh.write("action-authority=none\n")
+                fh.write(f"declared-scope={declared_scope}\n")
+                fh.write(f"effective-scope={effective_scope}\n")
+                fh.write(f"claim-restricted={'true' if claim_restricted else 'false'}\n")
+                fh.write(f"scope-satisfied={'true' if scope_satisfied else 'false'}\n")
 
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
         if write_summary and summary and render_proc.stdout.strip():
@@ -119,9 +176,25 @@ runs:
                     fh.write(f"```json\n{render_proc.stdout.rstrip()}\n```\n\n")
                 else:
                     fh.write(render_proc.stdout.rstrip() + "\n\n")
+                if verdict == "soglia_superata" and not scope_satisfied:
+                    fh.write(
+                        f"> **Scope gate not satisfied:** required `{target_scope}`, "
+                        f"declared `{declared_scope}`, effective `{effective_scope or 'none'}` "
+                        f"(claim_restricted=`{str(claim_restricted).lower()}`, "
+                        f"prefix_complete=`{str(prefix_complete).lower()}`).\n\n"
+                    )
 
         if rc >= 3:
             raise SystemExit(rc)
-        if mode == "gate" and rc != 0:
-            raise SystemExit(rc)
+        if mode == "gate":
+            if rc != 0:
+                raise SystemExit(rc)
+            if not scope_satisfied:
+                print(
+                    f"riskweir action: required scope {target_scope!r} not satisfied "
+                    f"(declared={declared_scope!r}, effective={effective_scope!r}, "
+                    f"claim_restricted={claim_restricted}, prefix_complete={prefix_complete})",
+                    file=sys.stderr,
+                )
+                raise SystemExit(1)
         PY

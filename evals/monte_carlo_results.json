@@ -292,7 +292,7 @@
     ],
     "version": "riskweir.mc-validation/1"
   },
-  "elapsed_seconds": 24.147,
+  "elapsed_seconds": 19.912,
   "fixed_sample_reference_checks": {
     "zero_of_100_alpha_005_upper_bound": 0.029513049607039932,
     "zero_of_298_alpha_005_upper_bound": 0.010002432437677695,
@@ -316,6 +316,7 @@
       "ci95_low": 0.5894168683044316,
       "crossed_count": 5991,
       "empirical_type1": 0.5991,
+      "exact_theoretical_type1": 0.6106573580155329,
       "inflated_above_alpha": true
     },
     "naive_continuous_fixed_n_peeking": {
@@ -323,6 +324,7 @@
       "ci95_low": 0.22849541750537467,
       "crossed_count": 2368,
       "empirical_type1": 0.2368,
+      "exact_theoretical_type1": 0.24256551473211463,
       "inflated_above_alpha": true
     },
     "replications": 10000,
@@ -333,9 +335,13 @@
       "ci95_low": 0.04073297564394816,
       "crossed_count": 447,
       "empirical_type1": 0.0447,
+      "exact_theoretical_type1": 0.04931197804037029,
       "passes": true
     },
-    "theoretical_naive_rerun_fwer": 0.610657358015532,
+    "single_rerun_exact_type1": 0.04606979898695208,
+    "theoretical_naive_continuous_peeking": 0.24256551473211463,
+    "theoretical_naive_rerun_fwer": 0.6106573580155329,
+    "theoretical_riskweir_append_only": 0.04931197804037029,
     "total_horizon": 1200,
     "trials_per_rerun": 60
   },

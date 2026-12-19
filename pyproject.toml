@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "riskweir"
-version = "0.2.0"
+version = "0.3.0"
 description = "Anytime-valid sequential statistical gate (28 ALPHA) over append-only hash-chained ledgers (standalone, stdlib-only, owner_decision=null)"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -27,4 +27,15 @@ Issues = "https://github.com/rad-ox/riskweir/issues"
 
 [tool.setuptools]
 package-dir = { "" = "scripts" }
-py-modules = ["eprocess", "riskweir", "riskweir_core", "riskweir_editions"]
+py-modules = [
+    "eprocess",
+    "riskweir",
+    "riskweir_cli_cmds",
+    "riskweir_core",
+    "riskweir_editions",
+    "riskweir_evidence",
+    "riskweir_ingest",
+    "riskweir_ledger",
+    "riskweir_policy",
+    "riskweir_render",
+]

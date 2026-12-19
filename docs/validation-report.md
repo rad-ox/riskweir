@@ -2,7 +2,7 @@
 
 - **Status:** `PASS`
 - **Rule:** `bernoulli_lr_v1` (fixed-alternative Bernoulli likelihood-ratio / linear betting supermartingale)
-- **Runtime:** `24.147s` (pure Python 3.11+ stdlib, frozen seeds)
+- **Runtime:** `19.912s` (pure Python 3.11+ stdlib, frozen seeds)
 - **Scope note:** Finite-horizon Monte Carlo validates implementation correctness and operating characteristics; it does not replace Ville's inequality proof.
 
 ## 1. Type I Error Control Under $H_0$ (Aggressive Step-by-Step Optional Stopping)
@@ -16,13 +16,15 @@
 | `T5_tight_alpha_001` | 0.1 | 0.02 | 0.01 | 0.1 | 500 | 20000 | 190 | **0.0095** | [0.0082, 0.0109] | PASS |
 | `T6_adaptive_conditional_null` | 0.05 | 0.01 | 0.05 | 0.05→0.1 | 500 | 10000 | 64 | **0.0064** | [0.0049, 0.0082] | PASS |
 
-## 2. Multi-Rerun p-Hacking Stress Test Under $H_0$ ($p = \theta_0 = 0.05$, 20 reruns × 60 trials = 1200 trials, $N=10{,}000$)
+## 2. Multi-Rerun p-Hacking Stress Test Under $H_0$ ($p = \theta_0 = 0.05$, 20 reruns × 60 trials = 1200 IID trials, $N=10{,}000$)
 
-| Strategy | Crossed / $N$ | Empirical Type I | 95% CI | Outcome vs $\alpha = 0.05$ |
-|---|---:|---:|---|---|
-| **Riskweir append-only (`bernoulli_lr_v1`, no $\alpha$ reset)** | 447 / 10000 | **0.0447** | [0.0407, 0.0489] | Controlled ($\le 0.05$) |
-| Naive $\alpha$-refinancing across 20 reruns (theory: 0.6107) | 5991 / 10000 | **0.5991** | [0.5894, 0.6087] | Inflated ($\gg 0.05$) |
-| Naive continuous fixed-$n$ binomial peeking | 2368 / 10000 | **0.2368** | [0.2285, 0.2453] | Inflated ($> 0.05$) |
+*(Benchmark operating characteristics under the IID boundary-null model $p = \theta_0 = 0.05, q = 0.01, \alpha = 0.05$; these are not observed production failure rates. Single 60-trial binomial clean-run size: $0.95^{60} = 4.60698\% < 5\%$ nominal $\alpha$.)*
+
+| Strategy | Exact Theory (1,200 IID) | Crossed / $N$ (MC) | Empirical Type I (MC) | 95% CI | Outcome vs $\alpha = 0.05$ |
+|---|---:|---:|---:|---|---|
+| **Riskweir append-only (`bernoulli_lr_v1`, no $\alpha$ reset)** | **4.93120%** | 447 / 10000 | **0.0447** | [0.0407, 0.0489] | Controlled ($\le 0.05$) |
+| Naive $\alpha$-refinancing across 20 reruns (reset every 60 trials) | **61.06574%** | 5991 / 10000 | **0.5991** | [0.5894, 0.6087] | Inflated ($\gg 0.05$) |
+| Naive continuous fixed-$n$ binomial peeking (every trial) | **24.25655%** | 2368 / 10000 | **0.2368** | [0.2285, 0.2453] | Inflated ($> 0.05$) |
 
 ## 3. Power & Stopping Time Under $H_1$ ($\theta_0 = 0.05, q = 0.01, \alpha = 0.05$)
 

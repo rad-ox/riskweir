@@ -94,7 +94,18 @@ files = {
 }
 files.update(
     PurePosixPath("scripts", name + ".py")
-    for name in ("eprocess", "riskweir", "riskweir_core", "riskweir_editions")
+    for name in (
+        "eprocess",
+        "riskweir",
+        "riskweir_cli_cmds",
+        "riskweir_core",
+        "riskweir_editions",
+        "riskweir_evidence",
+        "riskweir_ingest",
+        "riskweir_ledger",
+        "riskweir_policy",
+        "riskweir_render",
+    )
 )
 trees = {"docs", "examples", "references", "schemas"} if skill_link else set()
 if skill_link:

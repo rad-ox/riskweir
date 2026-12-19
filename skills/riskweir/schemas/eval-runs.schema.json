@@ -76,7 +76,13 @@
         "outcome": { "enum": [0, 1, null] },
         "unobservable_reason": { "type": ["string", "null"] },
         "invalidation_reason": { "const": null },
-        "source_adapter": { "enum": ["neutral", "promptfoo", "inspect", "pytest", null] },
+        "source_adapter": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+            { "type": "null" }
+          ],
+          "description": "Optional runner adapter label validated against policy allowed_source_adapters (default: neutral, promptfoo, inspect, pytest)."
+        },
         "outcome_origin": {
           "enum": ["model_evaluation", "timeout", "runner_error", "scorer_error", null],
           "description": "Optional origin distinguishing model evaluations from timeout, runner, or scorer errors."

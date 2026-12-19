@@ -22,18 +22,16 @@ permissions:
   contents: read
 
 jobs:
-  scope:
+  verify:
+    if: ${{ github.event_name != 'schedule' || !endsWith(github.repository, '-src') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      docs_only: ${{ steps.detect.outputs.docs_only }}
-      heavy: ${{ steps.detect.outputs.heavy }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: detect
+      - id: scope
         env:
           MODE: ${{ github.event.inputs.mode || 'auto' }}
           EVENT: ${{ github.event_name }}
@@ -73,39 +71,18 @@ jobs:
           else
             echo "heavy=false" >> "$GITHUB_OUTPUT"
           fi
-
-  verify:
-    needs: scope
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
       - name: Docs, SVG & skill fast path
-        if: ${{ needs.scope.outputs.docs_only == 'true' }}
+        if: ${{ steps.scope.outputs.docs_only == 'true' }}
         run: PYTHONDONTWRITEBYTECODE=1 make check-no-keys svg-check skill-check
       - name: Verify offline Python suite
-        if: ${{ needs.scope.outputs.docs_only != 'true' }}
+        if: ${{ steps.scope.outputs.docs_only != 'true' }}
         run: PYTHONDONTWRITEBYTECODE=1 make check-no-keys svg-check skill-check demo install-check test examples-check
       - name: Run 20,000-trial Monte Carlo validation (statistical core changed or full mode)
-        if: ${{ needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.heavy == 'true' }}
+        if: ${{ steps.scope.outputs.docs_only != 'true' && steps.scope.outputs.heavy == 'true' }}
         run: PYTHONDONTWRITEBYTECODE=1 make mc
-
-  export-check:
-    needs: scope
-    if: ${{ needs.scope.outputs.docs_only != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
       - name: Verify allowlisted Free MIT export (source checkout only)
+        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('scripts/export_public.py') != '' }}
         run: PYTHONDONTWRITEBYTECODE=1 make export-check

@@ -660,7 +660,7 @@ class TestLedgerAndCLI(unittest.TestCase):
             "Countergreen",
             "Assertide",
             "Keelpin",
-            "Walden",
+            "Tarebeam",
             "owner_decision: null",
             "21 · QUORUM",
         ):
@@ -807,6 +807,33 @@ class TestLedgerAndCLI(unittest.TestCase):
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(r_ws.returncode, EXIT_TOOL_ERROR)
+
+    def test_policy_pinned_allowed_source_adapters_admits_declared_and_rejects_unlisted(self) -> None:
+        pol = _sample_policy()
+        pol["allowed_source_adapters"] = ["neutral", "tarebeam", "deepeval"]
+        pol_obj, digest, spec = validate_policy_dict(pol)
+
+        # Build a valid single-trial ledger whose source_adapter is "tarebeam" (admitted by policy).
+        _, lines_ok, cp_ok = _make_ledger(pol, [0])
+        entry = json.loads(lines_ok[0])
+        entry["source_adapter"] = "tarebeam"
+        entry["entry_hash"] = compute_entry_hash({k: v for k, v in entry.items() if k != "entry_hash"})
+        ver_ok = evaluate_ledger(pol_obj, digest, spec, [json.dumps(entry, sort_keys=True)])
+        self.assertEqual(ver_ok["verdict"], "prosegui")
+        self.assertEqual([d for d in ver_ok["diagnostics"] if d["code"] == "invalid_source_adapter"], [])
+
+        # Unlisted adapter fails closed as incomparabile.
+        entry_bad = dict(entry, source_adapter="unregistered_runner")
+        entry_bad["entry_hash"] = compute_entry_hash({k: v for k, v in entry_bad.items() if k != "entry_hash"})
+        ver_bad = evaluate_ledger(pol_obj, digest, spec, [json.dumps(entry_bad, sort_keys=True)])
+        self.assertEqual(ver_bad["verdict"], "incomparabile")
+        self.assertIn("invalid_source_adapter", [d["code"] for d in ver_bad["diagnostics"]])
+
+        # Invalid uppercase/empty policy adapter names are rejected fail-closed.
+        bad_pol = _sample_policy()
+        bad_pol["allowed_source_adapters"] = ["InvalidCaps"]
+        with self.assertRaises(PolicyError):
+            validate_policy_dict(bad_pol)
 
             # 2 consecutive real batches per adapter -> 0 collisions!
             for batch in (1, 2):
@@ -1128,18 +1155,24 @@ class TestLedgerAndCLI(unittest.TestCase):
             self.assertEqual(doc["edition"], "free")
             self.assertFalse(doc["standalone"]["requires_drift"])
             self.assertIn("evaluate", doc["capabilities"])
+            self.assertIn("export-evidence", doc["capabilities"])
+            self.assertIn("verify-evidence", doc["capabilities"])
             self.assertNotIn("quorum", doc["capabilities"])
-            self.assertNotIn("export-evidence", doc["capabilities"])
+            self.assertNotIn("export-evidence-signed", doc["capabilities"])
+            self.assertNotIn("sign-policy", doc["capabilities"])
 
-        # Every Pro/Enterprise command fails closed with RW-E004 (exit 2), even with extra flags
+        # Every Pro and Enterprise-only command (plus Enterprise signing/custody flags on evidence)
+        # fails closed with RW-E004 (exit 2)
         env_free = dict(os.environ) | {"RISKWEIR_EDITION": "free"}
         for argv in (
             ["batch", "--manifest", "m.json"],
             ["power-plan", "--policy", "p.json"],
             ["quorum", "--scenario", "s.json"],
             ["paired", "--input", "p.json"],
-            ["export-evidence", "--verdict", "v.json"],
-            ["verify-evidence", "--receipt", "r.json"],
+            ["export-evidence", "--verdict", "v.json", "--policy", "p.json", "--ssh-key", "k"],
+            ["export-evidence", "--verdict", "v.json", "--policy", "p.json", "--custody-record", "c.json"],
+            ["verify-evidence", "--receipt", "r.json", "--signature", "r.sig"],
+            ["verify-evidence", "--receipt", "r.json", "--custody-record", "c.json"],
             ["sign-policy", "--policy", "p.json"],
             ["head-cas", "--registry", "r.json"],
         ):
@@ -1510,6 +1543,305 @@ class TestLedgerAndCLI(unittest.TestCase):
             self.assertEqual(row["outcome"], 1)
             self.assertEqual(row["outcome_origin"], "timeout")
             self.assertEqual(row["assigned_index"], 0)
+
+    def test_r1_evidence_scope_free_advisory_and_action_scope_gate_m_null_vs_m_fail(self) -> None:
+        import os
+        import textwrap
+
+        action_text = (REPO_ROOT / "action.yml").read_text(encoding="utf-8")
+        py_start = action_text.index("python3 -I -B -X utf8 - <<'PY'\n") + len("python3 -I -B -X utf8 - <<'PY'\n")
+        py_end = action_text.rindex("\n        PY")
+        action_script = textwrap.dedent(action_text[py_start:py_end])
+
+        def run_action(env_overrides: dict[str, str]) -> subprocess.CompletedProcess[str]:
+            env = dict(os.environ) | {
+                "ACTION_PATH": str(REPO_ROOT),
+                "RW_FORMAT": "md",
+                "RW_WRITE_SUMMARY": "true",
+                "RISKWEIR_EDITION": "free",
+            } | env_overrides
+            return subprocess.run(
+                [sys.executable, "-I", "-B", "-X", "utf8", "-c", action_script],
+                capture_output=True, text=True, check=False, env=env,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            # Policy declares all_attempted_units while timeouts are mapped to unobservable
+            pol = _sample_policy(max_trials=500, allow_entries_after_crossing=True)
+            pol["stop_rules"]["max_unobservable_count"] = 3
+            pol["stop_rules"]["max_unobservable_rate"] = 0.05
+            pol["observation_policy"] = {
+                "claim_scope": "all_attempted_units",
+                "on_timeout": "unobservable",
+                "on_runner_error": "unobservable",
+                "on_scorer_error": "unobservable",
+            }
+            pol_path = td / "pol.json"
+            pol_path.write_text(json.dumps(pol), encoding="utf-8")
+
+            # Case 1 (M_null crosses, M_fail stays prosegui): 70 pass + 3 null + 3 pass
+            _, lines_mnull, cp_mnull = _make_ledger(pol, [0] * 70 + [None] * 3 + [0] * 3)
+            led_mnull = td / "led_mnull.jsonl"
+            led_mnull.write_text("\n".join(lines_mnull) + "\n", encoding="utf-8")
+            cp_mnull_path = td / "cp_mnull.json"
+            cp_mnull_path.write_text(json.dumps(cp_mnull), encoding="utf-8")
+
+            env_free = dict(os.environ) | {"RISKWEIR_EDITION": "free"}
+            ev_null = subprocess.run(
+                [
+                    sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "evaluate",
+                    "--policy", str(pol_path), "--ledger", str(led_mnull),
+                    "--checkpoint", str(cp_mnull_path), "--require-checkpoint", "--json",
+                ],
+                capture_output=True, text=True, check=False, env=env_free,
+            )
+            self.assertEqual(ev_null.returncode, 0, ev_null.stderr)
+            verdict_mnull_path = td / "verdict_mnull.json"
+            verdict_mnull_path.write_text(ev_null.stdout, encoding="utf-8")
+
+            # Free unsigned advisory export-evidence MUST preserve R1 scope fields and refuse positive_support!
+            rec_mnull = td / "mnull.receipt"
+            exp_null = subprocess.run(
+                [
+                    sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "export-evidence",
+                    "--verdict", str(verdict_mnull_path), "--policy", str(pol_path),
+                    "--ledger", str(led_mnull), "--checkpoint", str(cp_mnull_path),
+                    "--observed-at", "2026-12-15T10:00:00Z", "--out", str(rec_mnull),
+                ],
+                capture_output=True, text=True, check=False, env=env_free,
+            )
+            self.assertEqual(exp_null.returncode, 0, exp_null.stderr)
+            doc_mnull = json.loads(rec_mnull.read_text(encoding="utf-8"))
+            res_mnull = doc_mnull["body"]["result"]
+            self.assertEqual(res_mnull["verdict"], "soglia_superata")
+            self.assertFalse(res_mnull["positive_support"])
+            self.assertEqual(res_mnull["declared_population"], "all_attempted_units")
+            self.assertEqual(res_mnull["effective_population"], "evaluable_responses_only_sensitive_to_missingness")
+            self.assertTrue(res_mnull["claim_restricted"])
+            self.assertIn("missingness_sensitivity_verdict_flip", res_mnull["restriction_reasons"])
+            self.assertIn("claim_scope_limited_by_missingness", res_mnull["restriction_reasons"])
+            self.assertEqual(res_mnull["missingness_sensitivity"]["prudent_verdict_m_fail"], "prosegui")
+            self.assertTrue(res_mnull["prefix_complete"])
+            self.assertTrue(res_mnull["head_anchored"])
+            self.assertEqual(res_mnull["custody"], "none")
+            self.assertTrue(res_mnull["advisory"])
+            self.assertIsNone(res_mnull["owner_decision"])
+            self.assertEqual(res_mnull["action_authority"], "none")
+
+            # Free offline verify-evidence succeeds deterministically
+            ver_null = subprocess.run(
+                [
+                    sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "verify-evidence",
+                    "--receipt", str(rec_mnull), "--verdict", str(verdict_mnull_path),
+                    "--policy", str(pol_path), "--ledger", str(led_mnull), "--checkpoint", str(cp_mnull_path),
+                ],
+                capture_output=True, text=True, check=False, env=env_free,
+            )
+            self.assertEqual(ver_null.returncode, 0, ver_null.stderr)
+            ver_null_doc = json.loads(ver_null.stdout)
+            self.assertTrue(ver_null_doc["verified"])
+            self.assertTrue(ver_null_doc["advisory"])
+            self.assertEqual(ver_null_doc["custody"], "none")
+
+            # action.yml in gate mode with required-scope=policy (all_attempted_units) MUST FAIL (exit 1)!
+            gh_out = td / "gh_out_fail.txt"
+            gh_sum = td / "gh_sum_fail.md"
+            r_act_fail = run_action({
+                "RW_POLICY": str(pol_path),
+                "RW_LEDGER": str(led_mnull),
+                "RW_CHECKPOINT": str(cp_mnull_path),
+                "RW_REQUIRE_CHECKPOINT": "true",
+                "RW_MODE": "gate",
+                "RW_REQUIRED_SCOPE": "policy",
+                "GITHUB_OUTPUT": str(gh_out),
+                "GITHUB_STEP_SUMMARY": str(gh_sum),
+            })
+            self.assertEqual(r_act_fail.returncode, 1, r_act_fail.stderr)
+            self.assertIn("required scope 'all_attempted_units' not satisfied", r_act_fail.stderr)
+            out_map = dict(line.split("=", 1) for line in gh_out.read_text(encoding="utf-8").splitlines() if "=" in line)
+            self.assertEqual(out_map["verdict"], "soglia_superata")
+            self.assertEqual(out_map["declared-scope"], "all_attempted_units")
+            self.assertEqual(out_map["effective-scope"], "evaluable_responses_only_sensitive_to_missingness")
+            self.assertEqual(out_map["claim-restricted"], "true")
+            self.assertEqual(out_map["scope-satisfied"], "false")
+            self.assertEqual(out_map["action-authority"], "none")
+            self.assertIn("Scope gate not satisfied", gh_sum.read_text(encoding="utf-8"))
+
+            # Same ledger in action.yml with required-scope=evaluable_responses_only passes gate mode
+            r_act_eval = run_action({
+                "RW_POLICY": str(pol_path),
+                "RW_LEDGER": str(led_mnull),
+                "RW_CHECKPOINT": str(cp_mnull_path),
+                "RW_REQUIRE_CHECKPOINT": "true",
+                "RW_MODE": "gate",
+                "RW_REQUIRED_SCOPE": "evaluable_responses_only",
+            })
+            self.assertEqual(r_act_eval.returncode, 0, r_act_eval.stderr)
+
+            # Case 2 (M_fail ALSO crosses): 3 null + 195 pass (E_fail = (99/95)^195 * (1/5)^3 = 25.03 >= 20)
+            _, lines_both, cp_both = _make_ledger(pol, [None] * 3 + [0] * 195)
+            led_both = td / "led_both.jsonl"
+            led_both.write_text("\n".join(lines_both) + "\n", encoding="utf-8")
+            cp_both_path = td / "cp_both.json"
+            cp_both_path.write_text(json.dumps(cp_both), encoding="utf-8")
+            ev_both = subprocess.run(
+                [
+                    sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "evaluate",
+                    "--policy", str(pol_path), "--ledger", str(led_both),
+                    "--checkpoint", str(cp_both_path), "--require-checkpoint", "--json",
+                ],
+                capture_output=True, text=True, check=False, env=env_free,
+            )
+            self.assertEqual(ev_both.returncode, 0, ev_both.stderr)
+            verdict_both_path = td / "verdict_both.json"
+            verdict_both_path.write_text(ev_both.stdout, encoding="utf-8")
+
+            rec_both = td / "both.receipt"
+            exp_both = subprocess.run(
+                [
+                    sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "export-evidence",
+                    "--verdict", str(verdict_both_path), "--policy", str(pol_path),
+                    "--ledger", str(led_both), "--checkpoint", str(cp_both_path),
+                    "--observed-at", "2026-12-15T10:00:00Z", "--out", str(rec_both),
+                ],
+                capture_output=True, text=True, check=False, env=env_free,
+            )
+            self.assertEqual(exp_both.returncode, 0, exp_both.stderr)
+            res_both = json.loads(rec_both.read_text(encoding="utf-8"))["body"]["result"]
+            self.assertTrue(res_both["positive_support"])
+            self.assertEqual(res_both["declared_population"], "all_attempted_units")
+            self.assertEqual(res_both["effective_population"], "all_attempted_units")
+            self.assertFalse(res_both["claim_restricted"])
+            self.assertEqual(res_both["restriction_reasons"], [])
+            self.assertEqual(res_both["missingness_sensitivity"]["prudent_verdict_m_fail"], "soglia_superata")
+
+            # action.yml gate mode with required-scope=policy PASSES when M_fail also crosses!
+            gh_out_ok = td / "gh_out_ok.txt"
+            r_act_ok = run_action({
+                "RW_POLICY": str(pol_path),
+                "RW_LEDGER": str(led_both),
+                "RW_CHECKPOINT": str(cp_both_path),
+                "RW_REQUIRE_CHECKPOINT": "true",
+                "RW_MODE": "gate",
+                "RW_REQUIRED_SCOPE": "policy",
+                "GITHUB_OUTPUT": str(gh_out_ok),
+            })
+            self.assertEqual(r_act_ok.returncode, 0, r_act_ok.stderr)
+            ok_map = dict(line.split("=", 1) for line in gh_out_ok.read_text(encoding="utf-8").splitlines() if "=" in line)
+            self.assertEqual(ok_map["scope-satisfied"], "true")
+            self.assertEqual(ok_map["effective-scope"], "all_attempted_units")
+
+    def test_free_estimate_rough_preview_and_tier_boundary(self) -> None:
+        import os
+
+        env_free = dict(os.environ) | {"RISKWEIR_EDITION": "free"}
+        ex_pol = REPO_ROOT / "examples" / "standalone-alpha" / "eval-policy.json"
+
+        r = subprocess.run(
+            [sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "estimate", "--policy", str(ex_pol), "--json"],
+            capture_output=True, text=True, check=False, env=env_free,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        doc = json.loads(r.stdout)
+        self.assertEqual(doc["schema_version"], "riskweir.estimate/1")
+        self.assertTrue(doc["approximate"])
+        self.assertIsNone(doc["owner_decision"])
+        self.assertEqual(doc["action_authority"], "none")
+        self.assertEqual(doc["min_zero_failure_trials"], 73)
+        self.assertGreaterEqual(doc["estimated_trials_to_cross"], 73)
+        self.assertLess(doc["estimated_inconclusive_probability"], 0.05)
+        self.assertAlmostEqual(
+            doc["estimated_crossing_probability"] + doc["estimated_inconclusive_probability"], 1.0, places=9
+        )
+
+        # Horizon below min_zero_failure_trials -> 100% inconclusive
+        r_short = subprocess.run(
+            [
+                sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "estimate",
+                "--theta0", "0.05", "--q", "0.01", "--alpha", "0.05",
+                "--max-trials", "50", "--expected-p", "0.01", "--json",
+            ],
+            capture_output=True, text=True, check=False, env=env_free,
+        )
+        self.assertEqual(r_short.returncode, 0, r_short.stderr)
+        short_doc = json.loads(r_short.stdout)
+        self.assertEqual(short_doc["estimated_inconclusive_probability"], 1.0)
+        self.assertEqual(short_doc["estimated_crossing_probability"], 0.0)
+
+        # Negative-drift H1 band (p = 0.03 in [p*, 0.05)) -> no positive drift trials estimate
+        r_neg = subprocess.run(
+            [
+                sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "estimate",
+                "--theta0", "0.05", "--q", "0.01", "--alpha", "0.05",
+                "--max-trials", "500", "--expected-p", "0.03", "--format", "brief",
+            ],
+            capture_output=True, text=True, check=False, env=env_free,
+        )
+        self.assertEqual(r_neg.returncode, 0, r_neg.stderr)
+        self.assertIn("non-positive drift", r_neg.stdout)
+
+        # Overriding policy params fails closed (exit 3)
+        r_bad = subprocess.run(
+            [
+                sys.executable, "-B", str(SCRIPTS_DIR / "riskweir.py"), "estimate",
+                "--policy", str(ex_pol), "--alpha", "0.1",
+            ],
+            capture_output=True, text=True, check=False, env=env_free,
+        )
+        self.assertEqual(r_bad.returncode, 3)
+
+    def test_ci_exclusion_diagnostics_and_independence_boundary_before_verdict(self) -> None:
+        from riskweir_core import render_brief, render_markdown, summarize_exclusions
+
+        pol = _sample_policy(max_trials=500)
+        p_obj, dig, spec = validate_policy_dict(pol)
+
+        cases = (
+            ("family_identity_or_lineage_changed", lambda s, e: e["lineage"].__setitem__("prompt_digest", "sha256:" + "9" * 64) if s == 2 else None),
+            ("duplicate_or_replay", lambda s, e: e.__setitem__("unit_id", "unit-0001") if s == 2 else None),
+            ("sampling_unit_or_correlation_undefensible", lambda s, e: e["protocol_attestation"].__setitem__("status", "correlated") if s == 2 else None),
+        )
+        for expected_cat, mut in cases:
+            with self.subTest(category=expected_cat):
+                _, lines, _ = _make_ledger(pol, [0, 0], mutate=mut)
+                v = evaluate_ledger(p_obj, dig, spec, lines)
+                self.assertEqual(v["verdict"], "incomparabile")
+                ex = summarize_exclusions(v)
+                self.assertTrue(any(item["category"] == expected_cat for item in ex), ex)
+                self.assertTrue(all(item["next_action"].strip() for item in ex))
+
+                md = render_markdown(v)
+                brief = render_brief(v)
+                self.assertLessEqual(len(brief.encode("utf-8")), 1200)
+                # Independence assumption boundary MUST appear BEFORE the verdict in both md and brief!
+                self.assertLess(md.index("Independence Assumption Boundary"), md.index("# Riskweir Evaluation Report"))
+                self.assertLess(brief.index("independence_boundary:"), brief.index("riskweir verdict:"))
+                self.assertIn("Excluded Session Diagnostics & Next Actions", md)
+                self.assertIn(expected_cat, md)
+                self.assertIn(f"exclusion_next_action({expected_cat})", brief)
+
+    def test_readme_and_templates_no_unresolved_placeholders_and_suite_selector(self) -> None:
+        import re
+
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        wf_template = (REPO_ROOT / "templates" / "workflows" / "riskweir-eval.yml").read_text(encoding="utf-8")
+        bad_ref = re.compile(r"uses:\s*[^\s#]+@(?:<[^>]+>|main|master)\b|<release-sha>", re.I)
+        self.assertIsNone(bad_ref.search(readme), "README.md contains unresolved placeholder or @main ref")
+        self.assertIsNone(bad_ref.search(wf_template), "workflow template contains unresolved placeholder or @main ref")
+
+        # Precision 61.07% distinction (nominal 5%, single 4.61%, 20-run 61.07% theory vs 59.91% MC)
+        self.assertIn("4.61%", readme)
+        self.assertIn("61.07%", readme)
+        self.assertIn("59.91%", readme)
+        # Compact 6-tool rad-ox selector
+        for tool in ("DRIFT", "Countergreen", "Assertide", "Keelpin", "Riskweir", "Tarebeam"):
+            self.assertIn(tool, readme)
+
+        # Validation report exact 1,200 IID theoretical column + preserved MC counts
+        val_report = (REPO_ROOT / "docs" / "validation-report.md").read_text(encoding="utf-8")
+        for token in ("4.93120%", "61.06574%", "24.25655%", "447 / 10000", "5991 / 10000", "2368 / 10000"):
+            self.assertIn(token, val_report)
 
 
 if __name__ == "__main__":

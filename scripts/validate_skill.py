@@ -26,7 +26,7 @@ REQUIRED_TOKENS = (
     "Countergreen",
     "Assertide",
     "Keelpin",
-    "Walden",
+    "Tarebeam",
     "21 · QUORUM",
 )
 

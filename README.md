@@ -34,7 +34,7 @@ Run all three statistical outcomes offline with Python 3.11+ standard library on
 python3 -B scripts/riskweir_demo.py
 ```
 
-Accepting the first clean run across 20 reruns of 60 trials raises the real false-pass risk from **5%** to **61.07%**. Riskweir keeps one cumulative budget across every rerun:
+At nominal **5%** ($\alpha = 0.05$), a single 60-trial IID binomial run at the null boundary ($p = 0.05$) passes cleanly with probability $0.95^{60} \approx$ **4.61%**; resetting across 20 independent runs raises the exact theoretical false-pass risk to $1 - (1 - 0.95^{60})^{20} \approx$ **61.07%** (**59.91%** Monte Carlo estimate over 10,000 simulations — a boundary-null benchmark, not a production failure rate). Riskweir keeps one cumulative budget across every rerun:
 
 | Exit | Verdict | Evidence |
 |---:|---|---|
@@ -92,26 +92,27 @@ Keep checkpoints in protected storage outside the ledger. See [SKILL.md](skills/
 
 ---
 
-## Add to GitHub Actions (5 Lines)
+## Add to GitHub Actions (6 Lines)
 
-Zero external dependencies — validates the policy, evaluates the ledger, and writes the verdict card to `$GITHUB_STEP_SUMMARY` ([workflow template](templates/workflows/riskweir-eval.yml)):
+Zero external dependencies — validates the policy, evaluates the ledger and required claim scope, and writes the verdict card (with the independence assumption boundary before the verdict) to `$GITHUB_STEP_SUMMARY` ([workflow template](templates/workflows/riskweir-eval.yml)):
 
 ```yaml
-- uses: rad-ox/riskweir@<release-sha>
+- uses: rad-ox/riskweir@v0.3.0  # pin to a full 40-char release commit SHA in production
   with:
     policy: evals/eval-policy.json
     ledger: evals/eval-runs.jsonl
     checkpoint: protected/checkpoint.json
     require-checkpoint: "true"
-    mode: shadow       # switch to "gate" to require soglia_superata
+    required-scope: policy       # fail gate if missingness restricts all_attempted_units
+    mode: shadow                 # switch to "gate" to require soglia_superata + scope
 ```
 
 ---
 
 ## Editions &amp; Monte Carlo Validation
 
-- **Editions ([EDITIONS.md](EDITIONS.md)):** **Free** (`sh install.sh` or `./scripts/riskweir`) provides core sequential evaluation; **Pro** adds family-wise `batch`, exact `power-plan`, and paired sink authority ablation (`quorum`); **Enterprise** adds signed offline `evidence/1` receipts. See [custody conventions](references/method-and-invariants.md#6-commercial-input-and-custody-conventions).
-- **Validation ([report](docs/validation-report.md)):** Across 20,000 null-boundary simulations (`α = 0.05`), empirical Type I error was **4.69%** (95% CI: 4.40–4.99%). In 20-rerun peeking stress tests, false passes dropped from **59.91%** (α reset) and **23.68%** (fixed-sample peeking) to **4.47%**.
+- **Editions ([EDITIONS.md](EDITIONS.md)):** **Free** (`sh install.sh` or `./scripts/riskweir`) provides core sequential evaluation, rough pre-run `estimate`, and local unsigned advisory `export-evidence`/`verify-evidence` (`custody: "none"`, `advisory: true`); **Pro** adds family-wise `batch` (`any_of` and conjunctive `all_of`), exact futility/cost `power-plan`, `paired`, and paired sink authority ablation (`quorum`); **Enterprise** adds OpenSSH `sshsig` signed `evidence/1` receipts, `sign-policy`, and anti-fork `head-cas` custody. See [custody conventions](references/method-and-invariants.md#6-commercial-input-and-custody-conventions).
+- **Validation ([report](docs/validation-report.md)):** Across 20,000 IID null-boundary simulations ($\alpha = 0.05$), empirical Type I error was **4.69%** (95% CI: 4.40–4.99%). Over 1,200 IID null-boundary trials ($p = \theta_0 = 0.05, q = 0.01, \alpha = 0.05$, 20×60 benchmark — not production failure rates), exact theoretical false-pass risk drops from **61.06574%** (20-rerun reset; MC **59.91%**, `5991/10000`) and **24.25655%** (continuous fixed-$n$ peeking; MC **23.68%**, `2368/10000`) to **4.93120%** (Riskweir append-only; MC **4.47%**, `447/10000`).
 
 ---
 
@@ -127,16 +128,27 @@ Runs secret checks, SVG/skill validation, the demo, installer checks, unit tests
 
 ## Explore the `rad-ox` Assurance Suite
 
-Each tool works standalone with zero cross-dependencies:
+Each tool works standalone with zero cross-dependencies. Pick by the problem you need to solve:
+
+| If your problem is… | Tool | Focus |
+|---|---|---|
+| Locking behavioral invariants &amp; owner-approved contracts before code ships | [**DRIFT**](https://github.com/rad-ox/drift) | Contract gate |
+| Catching partial fixes &amp; weak assertions on already-green PRs | [**Countergreen**](https://github.com/rad-ox/countergreen) | Green-PR review |
+| Checking whether completion, test, or statistical claims hold against receipts | [**Assertide**](https://github.com/rad-ox/assertide) | Claim verification |
+| Detecting silent consumer breakage across dependency bumps &amp; stale fallbacks | [**Keelpin**](https://github.com/rad-ox/keelpin) | Upgrade locks |
+| Evaluating LLM / stochastic evals across reruns without peeking or $\alpha$-reset inflation | **Riskweir** *(you are here)* | Sequential eval gate |
+| Benchmarking Agent Skill revisions on routing, accuracy, cost, and authority barriers | [**Tarebeam**](https://github.com/rad-ox/tarebeam) | Skill evals |
+| Disambiguating competing policies or brownfield tickets with sandboxed witnesses | [**Intentweld**](https://github.com/rad-ox/intentweld) | Disambiguation |
 
 <table>
   <tr>
-    <td align="center" valign="top" width="16.6%"><a href="https://github.com/rad-ox/drift"><img src="https://raw.githubusercontent.com/rad-ox/drift/main/assets/icon.svg" width="36" height="36" alt="DRIFT" /><br /><strong>DRIFT</strong></a><br /><sub>Contract gate</sub></td>
-    <td align="center" valign="top" width="16.6%"><a href="https://github.com/rad-ox/countergreen"><img src="https://raw.githubusercontent.com/rad-ox/countergreen/main/assets/icon.svg" width="36" height="36" alt="Countergreen" /><br /><strong>Countergreen</strong></a><br /><sub>Green-PR review</sub></td>
-    <td align="center" valign="top" width="16.6%"><a href="https://github.com/rad-ox/assertide"><img src="https://raw.githubusercontent.com/rad-ox/assertide/main/assets/icon.svg" width="36" height="36" alt="Assertide" /><br /><strong>Assertide</strong></a><br /><sub>Claim checks</sub></td>
-    <td align="center" valign="top" width="16.6%"><a href="https://github.com/rad-ox/keelpin"><img src="https://raw.githubusercontent.com/rad-ox/keelpin/main/assets/icon.svg" width="36" height="36" alt="Keelpin" /><br /><strong>Keelpin</strong></a><br /><sub>Upgrade locks</sub></td>
-    <td align="center" valign="top" width="16.6%"><img src="assets/icon.svg" width="36" height="36" alt="Riskweir" /><br /><strong>Riskweir</strong><br /><sub><em>You are here</em></sub></td>
-    <td align="center" valign="top" width="16.6%"><a href="https://github.com/rad-ox/tarebeam"><img src="https://raw.githubusercontent.com/rad-ox/tarebeam/main/assets/icon.svg" width="36" height="36" alt="Tarebeam" /><br /><strong>Tarebeam</strong></a><br /><sub>Skill evals</sub></td>
+    <td align="center" valign="top" width="14.2%"><a href="https://github.com/rad-ox/drift"><img src="https://raw.githubusercontent.com/rad-ox/drift/main/assets/icon.svg" width="36" height="36" alt="DRIFT" /><br /><strong>DRIFT</strong></a><br /><sub>Contract gate</sub></td>
+    <td align="center" valign="top" width="14.2%"><a href="https://github.com/rad-ox/countergreen"><img src="https://raw.githubusercontent.com/rad-ox/countergreen/main/assets/icon.svg" width="36" height="36" alt="Countergreen" /><br /><strong>Countergreen</strong></a><br /><sub>Green-PR review</sub></td>
+    <td align="center" valign="top" width="14.2%"><a href="https://github.com/rad-ox/assertide"><img src="https://raw.githubusercontent.com/rad-ox/assertide/main/assets/icon.svg" width="36" height="36" alt="Assertide" /><br /><strong>Assertide</strong></a><br /><sub>Claim checks</sub></td>
+    <td align="center" valign="top" width="14.2%"><a href="https://github.com/rad-ox/keelpin"><img src="https://raw.githubusercontent.com/rad-ox/keelpin/main/assets/icon.svg" width="36" height="36" alt="Keelpin" /><br /><strong>Keelpin</strong></a><br /><sub>Upgrade locks</sub></td>
+    <td align="center" valign="top" width="14.2%"><img src="assets/icon.svg" width="36" height="36" alt="Riskweir" /><br /><strong>Riskweir</strong><br /><sub><em>You are here</em></sub></td>
+    <td align="center" valign="top" width="14.2%"><a href="https://github.com/rad-ox/tarebeam"><img src="https://raw.githubusercontent.com/rad-ox/tarebeam/main/assets/icon.svg" width="36" height="36" alt="Tarebeam" /><br /><strong>Tarebeam</strong></a><br /><sub>Skill evals</sub></td>
+    <td align="center" valign="top" width="14.2%"><a href="https://github.com/rad-ox/intentweld"><img src="https://raw.githubusercontent.com/rad-ox/intentweld/main/assets/icon.svg" width="36" height="36" alt="Intentweld" /><br /><strong>Intentweld</strong></a><br /><sub>Disambiguation</sub></td>
   </tr>
 </table>
 
